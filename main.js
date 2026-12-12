@@ -1364,13 +1364,15 @@ function openIndex() {
   idxBuildList();
   idxShow(idxVisible(idxKey) ? idxKey : 'basic', false);
 }
-$('navIndex').addEventListener('click', openIndex);
-$('idxSearch').addEventListener('input', idxFilter);
-$('idxSearch').addEventListener('keydown', (e) => {
+// (wired through on() so an index.html from an older version can never crash the whole game: the Index just would not open)
+const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+on('navIndex', 'click', openIndex);
+on('idxSearch', 'input', idxFilter);
+on('idxSearch', 'keydown', (e) => {
   if (e.key === 'Enter') { const first = [...$('idxList').children].find((b) => !b.hidden); if (first) first.click(); }
   if (e.key !== 'Escape') e.stopPropagation();                         // typing here must never reach the game's controls (Esc still closes the window)
 });
-$('idxBack').addEventListener('click', () => { if (idxHist.length) idxShow(idxHist.pop(), false); });
+on('idxBack', 'click', () => { if (idxHist.length) idxShow(idxHist.pop(), false); });
 
 function renderEvoPanel() {
   if (!evoOpen) return;
