@@ -169,11 +169,11 @@ function applySnapshot(m) {
   }
   const seen = new Set();
   for (const r of m.tk) {
-    const [id, x, z, aim, hp, maxHp, level, ci, charge, beamLen, vx, vz] = r;
+    const [id, x, z, aim, hp, maxHp, level, ci, charge, beamLen, vx, vz, wind, oh] = r;
     if (id === state.id) {
       srv = { at, x, z, vx, vz };
       if (wasDead && !player.dead) { player.px = x; player.pz = z; player.vx = vx; player.vz = vz; player.aim = aim; }
-      player.charge = charge; player.beamLen = beamLen; player.railReady = beamLen > 0;
+      player.charge = charge; player.beamLen = beamLen; player.railReady = beamLen > 0; player.wind = wind || 0; player.overheated = !!oh;
       continue;
     }
     seen.add(id);
@@ -183,7 +183,7 @@ function applySnapshot(m) {
       t.ck = ck; t.cls = CLASS_KEYS[ci] || 'basic'; t.clsVer++; t.level = level; t.recalc();
     }
     if (hp < t.hp) t.lastHit = G.t;
-    t.maxHp = maxHp; t.hp = hp; t.charge = charge; t.beamLen = beamLen; t.railReady = beamLen > 0; t.vx = vx; t.vz = vz;
+    t.maxHp = maxHp; t.hp = hp; t.charge = charge; t.beamLen = beamLen; t.railReady = beamLen > 0; t.wind = wind || 0; t.overheated = !!oh; t.vx = vx; t.vz = vz;
     t.shown = true; t.dead = false;
     if (t.fresh) { t.fresh = false; t.px = x; t.pz = z; t.aim = aim; }
     t.track.push(at, x, z, aim);

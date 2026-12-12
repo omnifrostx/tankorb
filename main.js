@@ -559,21 +559,21 @@ function syncTanks(dt) {
     v.g.scale.setScalar(t.sizeF);
     v.pivot.rotation.y = t.aim;
     if (v.orbs && v.orbs.length) {
-      const ch = t.charge || 0, ready = !!t.railReady;   // orb size follows the energy bar; the lasers show while a shot is ready
+      const wd = t.wind || 0, ready = !!t.railReady;       // the orb swells while you charge up (hold fire); the lasers show while a shot is ready or charging
       for (const orb of v.orbs) {
-        orb.visible = ch > .03;
+        orb.visible = wd > .02 || ready;
         if (orb.visible) {
-          orb.scale.setScalar((.25 + ch * .8) * orb.userData.k * (1 + .1 * Math.sin(performance.now() * .04 * (1 + 2 * ch))));
-          orb.material.opacity = (.3 + .5 * ch) * (ready ? 1 : .6);
-          orb.material.color.setHex(ready ? 0xffffff : 0x9ff3ff);
+          orb.scale.setScalar((.2 + wd * 1.0) * orb.userData.k * (1 + .12 * Math.sin(performance.now() * .04 * (1 + 3 * wd))));
+          orb.material.opacity = .35 + .65 * wd;
+          orb.material.color.setHex(wd > .9 ? 0xffffff : 0x9ff3ff);
         }
       }
       for (const laser of v.lasers) {
-        laser.visible = ready && t.beamLen > 1;
+        laser.visible = (ready || wd > 0) && t.beamLen > 1;
         if (laser.visible) {                       // the group is scaled by the tank size, so undo that for the laser
-          const w = .2 / t.sizeF;
+          const w = (.14 + .22 * wd) / t.sizeF;
           laser.scale.set(w, w, (t.beamLen - 1.5) / t.sizeF);
-          laser.material.opacity = .4;
+          laser.material.opacity = .22 + .55 * wd;
         }
       }
     }
@@ -1182,10 +1182,20 @@ const UPG_TIPS_MELEE = {
 // railguns: Bullet Speed = beam range, Reload = charge speed, Bullet Health = beam power
 const UPG_TIPS_RAIL = {
   bspeed: 'Beam range: how far the beam reaches.',
-  reload: 'Charge speed: each shot costs less of your bar (1/2 down to 1/3, so 3 shots at most) and you can fire again sooner (down to 0.5 s).',
-  bhealth: 'Beam power: burns through enemy bullets (they shield what is behind them) and tanks with high Bullet Health, and refills your bar faster (after 3 s without shooting).',
+  reload: 'Charge speed: a shorter charge-up before each shot (1.0 s down to 0.7 s), cheaper shots (1/2 of the bar down to 1/3), a shorter wait after a shot, and a faster-refilling bar.',
+  bhealth: 'Beam power: burns through enemy bullets (they shield what is behind them) and tanks with high Bullet Health.',
 };
-const UPG_TIPS_KIND = { melee: UPG_TIPS_MELEE, rail: UPG_TIPS_RAIL };
+const UPG_TIPS_FLAME = {
+  bspeed: 'Flame range: how far the fire reaches.',
+  reload: 'Charge rate: how fast you fire AND how fast the heat bar refills once you stop.',
+  bhealth: 'Total heat: a bigger bar, so you can keep firing for longer before running dry.',
+};
+const UPG_TIPS_FREEZER = {
+  bspeed: 'Freeze range: how far the ice reaches.',
+  reload: 'Charge rate: how fast you fire AND how fast the bar refills once you stop.',
+  bhealth: 'Total cold: a bigger bar, so you can keep firing for longer before running dry.',
+};
+const UPG_TIPS_KIND = { melee: UPG_TIPS_MELEE, rail: UPG_TIPS_RAIL, flame: UPG_TIPS_FLAME, freezer: UPG_TIPS_FREEZER };
 const upgList = $('upgList');
 const upgRows = UPGRADES.map((k, i) => {
   const b = document.createElement('button');
@@ -1255,7 +1265,8 @@ const idxFrom = (k) => (CLASSES[k].from || []).filter(idxVisible);
 const idxInto = (k) => CLASSES[k].nxt.filter(idxVisible);
 function idxSpecial(c) {
   const out = [];
-  if (c.rail) out.push('railgun beam');
+  if (c.rail) out.push(c.barrels.length > 1 ? `railgun: ${c.barrels.length} beams per shot, charges up before firing` : 'railgun beam, charges up before firing');
+  if (c.heat) out.push('heat bar: fires until it runs dry, refills when you stop');
   if (c.home > 0) out.push('shots steer at enemies (drone stand-in)');
   if (c.slow > 0) out.push('slows what it hits');
   if (c.frag) out.push('bullets burst into fragments');
@@ -1428,17 +1439,18 @@ function updateHUD() {
   const hpPct = Math.max(0, p.hp / p.maxHp);
   const hw = (hpPct * 100).toFixed(1) + '%';
   if (cache.get('hpw') !== hw) { cache.set('hpw', hw); $('hpFill').style.width = hw; $('hpFill').classList.toggle('low', hpPct < .3); }
-  const showCharge = phase === 'playing' && !p.dead && p.rail;              // railgun: charge bar above the health bar
+  const showCharge = phase === 'playing' && !p.dead && (p.rail || !!p.heat);   // railgun / flame / freezer: bar above the health bar
   setClass('chargeWrap', 'hidden', !showCharge);
   if (showCharge) {
     const cw = (p.charge * 100).toFixed(0) + '%';
     if (cache.get('chw') !== cw) { cache.set('chw', cw); $('chargeFill').style.width = cw; }
-    setClass('chargeWrap', 'full', !!p.railReady);
-    const tk = p.railCost.toFixed(3);                                      // divider lines show how much one shot costs
+    setClass('chargeWrap', 'full', !!p.rail && !!p.railReady);
+    setClass('chargeWrap', 'fire', p.heat === 'fire'); setClass('chargeWrap', 'ice', p.heat === 'ice'); setClass('chargeWrap', 'over', !!p.heat && !!p.overheated);
+    const tk = p.rail ? p.railCost.toFixed(3) : '0';                       // divider lines (railgun only) show how much one shot costs
     if (cache.get('chc') !== tk) {
       cache.set('chc', tk);
       const pc = p.railCost * 100;
-      $('chargeTicks').style.backgroundImage = `repeating-linear-gradient(90deg, transparent 0, transparent calc(${pc}% - 2px), rgba(0,0,0,.65) calc(${pc}% - 2px), rgba(0,0,0,.65) ${pc}%)`;
+      $('chargeTicks').style.backgroundImage = p.rail ? `repeating-linear-gradient(90deg, transparent 0, transparent calc(${pc}% - 2px), rgba(0,0,0,.65) calc(${pc}% - 2px), rgba(0,0,0,.65) ${pc}%)` : 'none';
     }
   }
   if (adminOpen) refreshAdmin();

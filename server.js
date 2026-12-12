@@ -301,7 +301,7 @@ function snapshot(c) {
     const dx = t.px - px, dz = t.pz - pz;
     if (t !== me && dx * dx + dz * dz > R2) continue;
     seenT.add(t.id);
-    tk.push([t.id, r2(t.px), r2(t.pz), r2(t.aim), Math.round(t.hp), Math.round(t.maxHp), t.level, CLS_INDEX[t.cls], r2(t.charge), Math.round(t.beamLen), r1(t.vx), r1(t.vz)]);
+    tk.push([t.id, r2(t.px), r2(t.pz), r2(t.aim), Math.round(t.hp), Math.round(t.maxHp), t.level, CLS_INDEX[t.cls], r2(t.charge), Math.round(t.beamLen), r1(t.vx), r1(t.vz), r2(t.wind), t.overheated ? 1 : 0]);
     if (!known.tanks.has(t.id)) { known.tanks.add(t.id); tn.push([t.id, t.label, t.style, t.verified ? 1 : 0, t.isPlayer ? 1 : 0]); }
   }
   for (const id of known.tanks) if (!seenT.has(id)) known.tanks.delete(id);

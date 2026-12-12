@@ -194,6 +194,11 @@
   #chargeFill { height: 100%; width: 0; background: linear-gradient(#bff6ff, #46c8ff); }
   #chargeTicks { position: absolute; inset: 0; pointer-events: none; }
   #chargeWrap.full #chargeFill { background: linear-gradient(#fff, #ffe27a); }
+  #chargeWrap.fire #chargeFill { background: linear-gradient(#ffe27a, #ff5a2a); }
+  #chargeWrap.ice #chargeFill { background: linear-gradient(#f2feff, #4fc3ff); }
+  #chargeWrap.over #chargeFill { background: #ff3b30; }
+  #chargeWrap.over { animation: chargeBlink .3s steps(2) infinite; }
+  @keyframes chargeBlink { 50% { opacity: .55; } }
   #hpText { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 600; text-shadow: 0 1px 2px #000; }
 
   /* evolve panel: one square card per tank you can evolve into next */

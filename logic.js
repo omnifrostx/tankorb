@@ -29,6 +29,8 @@ export const UPGRADE_NAMES_KIND = {
   gun: UPGRADE_NAMES,
   melee: ['Health', 'Body Damage', 'Bullet Speed', 'Reload', 'Move Speed', 'Health Regen'],
   rail: ['Health', 'Damage', 'Beam Range', 'Charge Speed', 'Move Speed', 'Beam Power'],
+  flame: ['Health', 'Damage', 'Flame Range', 'Charge Rate', 'Move Speed', 'Total Heat'],
+  freezer: ['Health', 'Damage', 'Freeze Range', 'Charge Rate', 'Move Speed', 'Total Cold'],
 };
 export const upgradeName = (i, kind) => (UPGRADE_NAMES_KIND[kind] || UPGRADE_NAMES)[i];
 export const MAX_UPG = 12;          // every stat can be upgraded this far for free
@@ -52,12 +54,20 @@ export const RAIL = {
   BULLET_DRAIN: .6,     // share of a bullet's health that comes off the beam when it crosses it (the bullet itself loses the beam's full power)
   WALL_DECAY: .6,       // a crowd of bullets (Ultra and other spray tanks): the 2nd bullet the beam crosses only takes this share of its health off the beam, the 3rd this squared, ... so a wall can slow a beam but not stop it forever
   PEN_MULT: 1.6,        // beam power vs bullets: Beam Power x this is what the beam has to burn through enemy bullets (see fireBeam)
-  CD_START: 1.5,        // seconds between shots with no upgrades
-  CD_MAX: .5,           // ...and with Charge Speed maxed
-  REGEN_DELAY: 3,       // seconds without firing before the bar refills
-  REGEN_BASE: .15,      // bar refilled per second (1 = whole bar)...
-  REGEN_PER_POWER: .05, // ...plus this much per Beam Power point
+  WIND_START: 1.0,      // seconds you must hold fire to charge up EVERY shot (even the first), with no upgrades
+  WIND_MAX: .7,         // ...and with Charge Speed maxed
+  CD_START: 1.5,        // seconds after a shot before the next charge-up can start
+  CD_MAX: .8,           // ...and with Charge Speed maxed (so about one shot every 1.5 s at best)
+  REGEN_BASE: .12,      // bar refilled per second (1 = whole bar), starting the moment it is drained: no waiting...
+  REGEN_MAX: .30,       // ...and this fast with Charge Speed maxed
   BEAM_HALF: 1.25,      // half-width of the beam's hit area (thicker than before)
+};
+
+// Flame / Freezer heat bar (see recalc): a full bar is HEAT.SECONDS of nonstop fire, and Total Heat upgrades add PER_TOTAL seconds each.
+export const HEAT = {
+  SECONDS: 3.5, PER_TOTAL: .35,
+  REGEN_BASE: .12, REGEN_PER: .03,   // bar refilled per second once you stop firing; each Charge Rate upgrade adds REGEN_PER
+  RESUME: .25,                       // after running dry you must refill this much before you can fire again
 };
 
 // XP needed to go from level L to L+1. The sum for levels 1..299 is about 11.9 million.
@@ -79,6 +89,7 @@ function mk(name, barrels, lvl, nxt, desc, o = {}) {
     bw: .68, bl: 1.75, alt: false, spread: 0, pellets: 1, reload: 1, dmg: 1, bspeed: 1,
     bsize: 1, pen: 1, hp: 1, speed: 1, body: 1, gamma: 0, recoil: .35, spikes: 0, size: 1, life: 2.2,
     rail: false, beamMult: 0, meleeResist: 1, beamWide: 1,     // rail = charge-and-fire beam tank; meleeResist = beam damage taken by melee tanks; beamWide = beam thickness
+    heat: '',                                     // 'fire' | 'ice': a heat bar instead of ammo (Flame / Freezer tanks)
     fx: 0, burn: 0,                               // fx: how bullets look (1 fire, 2 ice)  burn: seconds a hit sets the target on fire
     home: 0, slow: 0, frag: null,                  // home: bullets steer at enemies (rad/s)  slow: seconds their hits slow a tank  frag: { n, sub } bullets burst into fragments
     from: [], tags: [], fam: '',
@@ -398,7 +409,7 @@ let tankSeq = 0;
 export class Tank {
   constructor(x, z, style, label, isPlayer = false) {
     this.id = ++tankSeq;                  // unique, so the admin panel can pick a specific tank
-    this.charge = 0; this.railHold = false; this.beamLen = 0; this.railInit = false; this.railIdle = 0; this.railReady = false;     // railgun state (charge = energy bar, 0..1)
+    this.charge = 0; this.railHold = false; this.beamLen = 0; this.barInit = false; this.railReady = false; this.wind = 0; this.overheated = false; this.heat = ''; this.heatHold = false;     // railgun state (charge = energy bar, 0..1)
     this.px = x; this.pz = z;
     this.style = style; this.label = label; this.isPlayer = isPlayer;
     this.shown = true;
@@ -432,15 +443,15 @@ export class Tank {
     const u = { health: statEff(ru.health), damage: statEff(ru.damage), bspeed: statEff(ru.bspeed), reload: statEff(ru.reload), move: statEff(ru.move), bhealth: statEff(ru.bhealth) };   // global nerf + slow scaling past 12
     this.sizeF = (1 + 1.2 * (1 - Math.exp(-(lv - 1) / 70))) * c.size;      // grows, then levels off
     this.radius = 1.15 * this.sizeF;
-    this.maxHp = (60 + 18 * u.health + 6 * (lv - 1)) * c.hp;
+    this.maxHp = (60 + 18 * u.health) * c.hp;                      // only the Health stat and the class decide this: levels do NOT add health
     // Bullet health drives BOTH clashes and damage: a bullet deals (its current health) x dmgPerBh.
     // Upgrading Bullet Health therefore multiplies damage; the Damage stat and levels only scale it gently.
-    const bhFactor = (6 + 3 * u.bhealth + .05 * (lv - 1)) / 6;
+    const bhFactor = (6 + 3 * (c.heat ? 0 : u.bhealth) + .05 * (lv - 1)) / 6;      // (heat tanks spend that stat on Total Heat instead)
     this.bh = 6 * c.pen * bhFactor;
     this.dmgPerBh = (5 + .8 * u.damage) * (1 + .002 * (lv - 1)) * c.dmg / (6 * c.pen);
     this.bspeed = (24 + 3 * u.bspeed) * c.bspeed;
     this.reload = Math.max(.045, .55 * Math.pow(.88, u.reload) * c.reload);
-    this.speed = Math.max(7, 12 + .8 * u.move - .03 * lv) * c.speed;
+    this.speed = Math.max(8, 13.5 + .9 * u.move) * c.speed;       // levels do NOT slow you down
     // Melee tanks (no barrels): the Damage stat becomes Body Damage and the Bullet Health stat becomes Health Regen.
     this.melee = c.barrels.length === 0;
     this.bodyDmg = 10 * c.body * (this.melee ? (1 + .16 * u.damage) * (1 + .002 * (lv - 1)) : 1);
@@ -448,16 +459,23 @@ export class Tank {
     this.regen = Math.min(.4, .01 + .008 * rg);                    // share of max health healed per second (was a flat 3%)
     this.regenDelay = Math.max(1.5, 6 - .25 * rg);                 // seconds without damage before healing starts (was 5)
     this.rail = !!c.rail;
-    this.kind = this.melee ? 'melee' : this.rail ? 'rail' : 'gun';  // decides how the upgrade rows are named
-    // Railgun: Charge Speed (reload stat) makes each shot cheaper AND shortens the wait between shots.
+    this.heat = c.heat || '';
+    this.kind = this.melee ? 'melee' : this.rail ? 'rail' : this.heat === 'fire' ? 'flame' : this.heat === 'ice' ? 'freezer' : 'gun';  // decides how the upgrade rows are named
+    // Flame / Freezer: the bar is how long you can fire. Total Heat (Cold) = seconds of nonstop fire from a full bar; Charge Rate = fire rate AND how fast the bar refills.
+    this.heatSeconds = HEAT.SECONDS + HEAT.PER_TOTAL * u.bhealth;
+    this.heatRegen = HEAT.REGEN_BASE + HEAT.REGEN_PER * u.reload;
+    // Railgun: Charge Speed (reload stat) = cheaper shots, a shorter charge-up, a shorter wait between shots, and a faster-refilling bar.
     const cs = Math.min(1, u.reload / MAX_UPG);
     this.railCost = RAIL.COST_START + (RAIL.COST_MAX - RAIL.COST_START) * cs;       // share of the bar per shot (1/2 -> 1/3)
-    this.railCooldown = RAIL.CD_START + (RAIL.CD_MAX - RAIL.CD_START) * cs;         // seconds between shots (1.5 -> 0.5)
-    this.railRegen = RAIL.REGEN_BASE + RAIL.REGEN_PER_POWER * u.bhealth;           // Beam Power refills the bar faster
+    this.railWind = RAIL.WIND_START + (RAIL.WIND_MAX - RAIL.WIND_START) * cs;       // seconds of holding fire before the beam goes (1.0 -> 0.7)
+    this.railCooldown = RAIL.CD_START + (RAIL.CD_MAX - RAIL.CD_START) * cs;         // seconds after a shot before the next charge-up (1.5 -> 0.8)
+    this.railRegen = RAIL.REGEN_BASE + (RAIL.REGEN_MAX - RAIL.REGEN_BASE) * cs;     // bar refilled per second, always, from the moment it is drained
     this.beamPower = 6 * bhFactor;                                                  // compared with the target's bullet health to punch through
     this.beamRange = Math.min(900, this.bspeed * 3);               // bullet speed = beam range
-    if (!this.rail) { this.charge = 0; this.railHold = false; this.beamLen = 0; this.railInit = false; this.railReady = false; }
-    else if (!this.railInit) { this.railInit = true; this.charge = 1; this.railIdle = 0; }   // a fresh railgun starts with a full bar
+    if (!this.rail) { this.railHold = false; this.beamLen = 0; this.railReady = false; this.wind = 0; }
+    if (!this.rail && !this.heat) { this.charge = 0; this.barInit = false; this.overheated = false; }
+    else if (!this.barInit) { this.barInit = true; this.charge = 1; }          // a fresh railgun / flamethrower starts with a full bar
+    if (this.hp > this.maxHp) this.hp = this.maxHp;                            // never more health than the max
     this.barrels = c.barrels;
     this.muzzleLen = .35 + c.bl;
   }
@@ -478,7 +496,7 @@ export class Tank {
     const ratio = this.hp / this.maxHp;
     this.cls = cls; this.clsVer++;
     this.recalc();
-    this.hp = Math.max(this.hp, this.maxHp * Math.max(ratio, .6));
+    this.hp = this.maxHp * Math.min(1, Math.max(ratio, .6));
     if (this.isPlayer) emit({ t: 'evolve', to: this.id });
   }
   combatLeft() { return Math.max(0, this.combatUntil - G.t); }
@@ -533,6 +551,11 @@ export class Tank {
   }
   shoot() {
     if (CLASSES[this.cls].rail) { if (!this.dead && this.cool <= 0) this.railHold = true; return; }   // railgun: holding fire charges (railTick)
+    if (this.heat) {                                                   // Flame / Freezer: needs heat in the bar; run dry and you must let it refill a bit
+      if (this.dead) return;
+      if (this.overheated || this.charge <= 0) { this.overheated = true; return; }
+      this.heatHold = true;                                            // (holding fire stops the bar refilling)
+    }
     if (this.cool > 0 || this.dead || !this.barrels.length) return;
     const c = CLASSES[this.cls];
     this.cool = this.reload;
@@ -938,18 +961,28 @@ function beamReach(t, o) {
   return len;
 }
 function railTick(t, dt) {
-  if (t.railHold && t.cool <= 0 && t.charge >= t.railCost - 1e-6) {
-    fireBeam(t);
-    t.charge = Math.max(0, t.charge - t.railCost);
-    t.cool = t.railCooldown;                                             // Charge Speed also sets how soon the next shot can go
-    t.railIdle = 0;
-  } else {
-    t.railIdle += dt;
-    if (t.railIdle >= RAIL.REGEN_DELAY) t.charge = Math.min(1, t.charge + t.railRegen * dt);   // refill once you stop shooting for a while
-  }
+  t.charge = Math.min(1, t.charge + t.railRegen * dt);                  // the bar refills ALL the time, from the moment anything is drained
+  const ready = t.cool <= 0 && t.charge >= t.railCost - 1e-6;
+  if (t.railHold && ready) {
+    t.wind = Math.min(1, t.wind + dt / t.railWind);                     // hold fire to charge up: every shot, even the first one
+    if (t.wind >= 1) {
+      fireBeam(t);
+      t.charge = Math.max(0, t.charge - t.railCost);
+      t.cool = t.railCooldown;                                          // Charge Speed also sets how soon the next charge-up can start
+      t.wind = 0;
+    }
+  } else t.wind = Math.max(0, t.wind - 3 * dt);                         // let go early and the charge-up drains away
   t.railHold = false;
-  t.railReady = t.cool <= 0 && t.charge >= t.railCost - 1e-6;
-  t.beamLen = t.railReady ? beamReach(t) : 0;                           // the renderer draws the thin aiming laser with this
+  t.railReady = ready;
+  t.beamLen = (ready || t.wind > 0) ? beamReach(t) : 0;                 // the renderer draws the thin aiming laser with this
+}
+// Flame / Freezer: the heat bar refills the moment you stop firing.
+function heatTick(t, dt) {
+  if (t.heatHold) t.charge = Math.max(0, t.charge - dt / t.heatSeconds);     // holding fire burns the bar down: a full bar = heatSeconds of fire
+  else t.charge = Math.min(1, t.charge + t.heatRegen * dt);                  // let go and it starts refilling at once
+  t.heatHold = false;
+  if (t.charge <= 0) t.overheated = true;
+  else if (t.overheated && t.charge >= HEAT.RESUME) t.overheated = false;
 }
 function fireBeam(t) {
   const c = CLASSES[t.cls];
@@ -1060,7 +1093,7 @@ export function update(dt, inp) {
       else if (ci.aim !== null && ci.aim !== undefined) t.aim = ci.aim;
       if (ci.shooting || (t === player && G.auto)) t.shoot();
     } else { botThink(t, dt, botMove); mx = botMove.x; mz = botMove.z; }
-    if (t.rail) railTick(t, dt);
+    if (t.rail) railTick(t, dt); else if (t.heat) heatTick(t, dt);
     stepMove(t, mx, mz, dt);
     if (!t.isPlayer) {                                               // bots that stop making progress pick a new destination
       t.stuckT -= dt;

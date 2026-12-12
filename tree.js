@@ -48,9 +48,9 @@ export function buildTree(mk, H) {
     sg: { label: 'Shotgun', bw: 1.0, bl: 1.2, pellets: 5, spread: .26, reload: 2.2, dmg: .55, bspeed: 1.15, bsize: .8, pen: 2.0, recoil: 30, life: 1.0 },
     hv: { label: 'Heavy', bw: 1.2, bl: 1.3, bspeed: .7, life: 2.6, bsize: 2.0, dmg: 2.0, pen: 2.2, reload: 1.6, hp: 1.3, speed: .85, recoil: 6 },
     cl: { label: 'Cluster', bw: .9, bl: 1.4, bspeed: .85, life: .9, bsize: 1.4, dmg: .9, pen: 1.4, reload: 1.3, recoil: 2, spread: .02 },
-    fr: { label: 'Freezer', bw: .7, bl: 1.6, reload: .7, dmg: .6, bsize: .95, pen: .8, bspeed: 1.0, slow: 1.2, fx: 2, recoil: .2, spread: .03, life: 2.0 },      // fx 2 = glowing ice shots
-    fl: { label: 'Flame', bw: .9, bl: 1.2, reload: .06, dmg: .18, bspeed: .75, bsize: 1.25, pen: .4, life: .5, spread: .2, recoil: .05, fx: 1, burn: 1.2 },   // fx 1 = fire shots that set targets alight
-    rl: { label: 'Railgun', bw: .55, bl: 2.7, rail: true, beamMult: 13, meleeResist: .35, bspeed: 1.2, hp: .3, speed: .95, body: .5, size: 1.05, recoil: 22 },
+    fr: { label: 'Freezer', bw: .7, bl: 1.6, reload: .7, dmg: .6, bsize: .95, pen: .8, bspeed: 1.0, slow: 1.2, fx: 2, heat: 'ice', recoil: .2, spread: .03, life: 2.0 },      // fx 2 = glowing ice shots
+    fl: { label: 'Flame', bw: .9, bl: 1.2, reload: .06, dmg: .18, bspeed: .75, bsize: 1.25, pen: .4, life: .5, spread: .2, recoil: .05, fx: 1, burn: 1.2, heat: 'fire' },   // fx 1 = fire shots that set targets alight
+    rl: { label: 'Railgun', bw: .55, bl: 2.7, rail: true, beamMult: 13, meleeResist: .35, bspeed: 1.2, hp: .5, speed: .95, body: .5, size: 1.05, recoil: 22 },
   };
   const ALT = { barrels: [[-.5, 0], [.5, 0]] };
 
@@ -84,12 +84,12 @@ export function buildTree(mk, H) {
     ['orchestra', 'Orchestra', 130, ['quad'], 'sh', groups(4, 3, .5), { recoil: 0 }],
     ['ultra', 'ULTRA', 130, ['twelveway'], 'sh', ring(16), { recoil: 0 }],
     ['prime', 'Prime', 200, ['orbitronSr'], 'sh', ring(12), { recoil: 0, dmg: .9, pen: 1.3, hp: 1.8, size: 1.3 }],
-    ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { recoil: 0, dmg: 1.0, pen: 1.1, hp: 1.7, bsize: 2.0, size: 1.6 }],
+    ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { recoil: 0, dmg: 1.0, pen: 1.4, hp: 2.2, size: 1.4 }],
 
     // ------------------------------------------------------------------ Railgun
     ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],
-    ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[-.8, 0, .8], [.8, 0, .8]], { beamMult: 9, bw: .6, hp: .35, size: 1.1 }],      // one beam per barrel; [offset, angle, beam half-width]: placed one half-width + half-width apart so the beams TOUCH
-    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[-1.4, 0, .5], [0, 0, .9, 1.9], [1.4, 0, .5]], { beamMult: 6, bw: .6, hp: .4, size: 1.2 }],      // thick middle barrel (4th number = thickness); beams .5 + .9 + .5 wide, all touching
+    ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[-.5, 0, .75], [.5, 0, .75]], { beamMult: 9, bw: .6, hp: .55, size: 1.1 }],      // laid out like the Double tank; one beam per barrel: [offset, angle, beam half-width] (the beams overlap, so there are no gaps)
+    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[-.75, 0, .8], [0, 0, .9, 1.5], [.75, 0, .8]], { beamMult: 6, bw: .6, hp: .6, size: 1.2 }],      // three barrels packed tight, thick middle one (4th number = thickness); the beams overlap into one wide beam
 
     // ------------------------------------------------------------------ Freezer
     ['freezer', 'Freezer', 15, ['basic'], 'fr', [[0, 0]], {}],
