@@ -84,7 +84,7 @@ export function buildTree(mk, H) {
     ['orchestra', 'Orchestra', 130, ['quad'], 'sh', groups(4, 3, .5), { recoil: 0 }],
     ['ultra', 'ULTRA', 130, ['twelveway'], 'sh', ring(16), { recoil: 0 }],
     ['prime', 'Prime', 200, ['orbitronSr'], 'sh', ring(12), { recoil: 0, dmg: .9, pen: 1.3, hp: 1.8, size: 1.3 }],
-    ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { recoil: 0, dmg: 1.0, pen: 1.4, hp: 2.2, size: 1.4 }],
+    ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { recoil: 0, dmg: 1.0, pen: 1.1, hp: 1.7, bsize: 2.0, size: 1.6 }],
 
     // ------------------------------------------------------------------ Railgun
     ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],
