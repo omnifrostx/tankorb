@@ -141,27 +141,36 @@
   .pip { width: 7px; height: 14px; border-radius: 3px; background: rgba(255,255,255,.14); }
   .pip.on { background: var(--green); }
   .cnt { margin-left: 4px; font-size: 12px; font-weight: 700; color: var(--gold); }
-  .idx-card { width: min(680px, 94vw) !important; max-height: 92vh; overflow-y: auto; }
-  #idxSearch { width: 100%; color: #111; background: #fff; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--outline); font: 600 16px var(--font); }
-  .idx-results { display: grid; gap: 4px; margin: 6px 0; max-height: 220px; overflow-y: auto; }
-  .idx-res, .idx-chip { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 2px solid var(--panel-line); background: rgba(255,255,255,.06); color: inherit; font: 600 15px var(--font); cursor: pointer; text-align: left; }
-  .idx-res:hover, .idx-chip:hover { background: rgba(255,255,255,.16); }
-  .idx-res canvas { width: 36px; height: 36px; border-radius: 6px; background: rgba(255,255,255,.88); }
-  .idx-res em, .idx-chip em { margin-left: auto; font-style: normal; color: var(--gold); font-size: 13px; }
-  .idx-top { display: flex; gap: 14px; align-items: center; margin: 12px 0 6px; }
-  .idx-top canvas { width: 112px; height: 112px; flex: none; border-radius: 12px; background: rgba(255,255,255,.88); }
-  .idx-top h3 { margin: 0; font-size: 26px; }
-  .idx-top p { margin: 3px 0 0; font-size: 14px; color: var(--dim); }
-  .idx-sec { margin: 12px 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gold); }
-  .idx-list { display: flex; flex-wrap: wrap; gap: 8px; }
-  .idx-chip { flex-direction: column; align-items: center; gap: 4px; width: 104px; padding: 8px 6px; text-align: center; }
-  .idx-chip.locked { opacity: .55; border-style: dashed; }
-  .idx-chip canvas { width: 64px; height: 64px; border-radius: 8px; background: rgba(255,255,255,.88); }
-  .idx-chip em { margin: 0; }
-  .idx-route { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 14px; }
-  .idx-route button { background: none; border: 0; color: var(--sky); font: 700 14px var(--font); cursor: pointer; padding: 2px 4px; text-decoration: underline; }
-  .idx-route b { color: var(--ink); }
-  .idx-none { font-size: 14px; color: var(--dim); margin: 2px 0; }
+  .idx-shell { display: grid; grid-template-columns: 230px 1fr; width: min(1000px, 96vw); height: min(640px, 90vh); overflow: hidden; border-radius: 16px; text-align: left; }
+  .idx-left { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgba(0,0,0,.25); min-height: 0; }
+  .idx-title { font-size: 26px; font-weight: 700; color: var(--sky); }
+  #idxSearch { width: 100%; padding: 9px 12px; border-radius: 10px; border: 2px solid var(--outline); font: 600 16px var(--font); color: #111; background: #fff; }
+  .idx-listbox { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; padding-right: 2px; }
+  .idx-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; border: 2px solid var(--outline); background: linear-gradient(#3fb4f0, #1f86c8); color: #fff; font: 700 17px var(--font); text-align: left; cursor: pointer; text-shadow: 0 2px 0 rgba(0,0,0,.35); flex: none; }
+  .idx-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .idx-item canvas { width: 40px; height: 40px; border-radius: 8px; background: rgba(255,255,255,.88); flex: none; }
+  .idx-item.sel { outline: 3px solid var(--gold); }
+  .idx-item.locked { filter: saturate(.4) brightness(.8); }
+  .idx-right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .idx-bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  .idx-info { flex: 1; font-size: 14px; color: var(--dim); line-height: 1.3; }
+  .idx-info b { color: var(--ink); font-size: 18px; }
+  .idx-x { width: 44px; height: 44px; flex: none; border-radius: 10px; border: 2px solid var(--outline); background: linear-gradient(#ff7a6e, #c9372c); color: #fff; font: 700 22px var(--font); cursor: pointer; }
+  .idx-wrap { flex: 1; min-height: 0; overflow: auto; margin: 0 12px 12px; border-radius: 12px; background: repeating-conic-gradient(#d9e0ea 0 25%, #cfd7e3 0 50%) 0 0 / 28px 28px; }
+  .idx-stage { position: relative; }
+  .idx-band { position: absolute; left: 0; right: 0; background: rgba(60,80,120,.10); }
+  .idx-lblrow { position: absolute; left: 0; height: 34px; pointer-events: none; display: flex; justify-content: flex-end; }
+  .idx-lvl { position: sticky; right: 8px; width: 112px; text-align: right; font: 700 20px var(--font); color: #f2a400; text-shadow: 0 2px 0 rgba(0,0,0,.35); border-bottom: 4px solid #f2a400; padding-bottom: 2px; }
+  .idx-stage svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .idx-node { position: absolute; width: 84px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--font); }
+  .idx-node em { font-style: normal; font-size: 11px; font-weight: 700; color: #35507a; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .idx-node i { display: block; padding: 5px; border-radius: 10px; border: 3px solid #1b2a4a; background: #eef3fb; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .idx-node canvas { display: block; width: 52px; height: 52px; }
+  .idx-node.sel i { border-color: #f2a400; background: #fff3d6; }
+  .idx-node.locked { opacity: .6; }
+  .idx-node:hover i { filter: brightness(1.08); }
+  .idx-tag { position: absolute; padding: 2px 8px; border-radius: 6px; background: #5a6fb0; color: #fff; font: 700 11px var(--font); }
+  @media (max-width: 700px) { .idx-shell { grid-template-columns: 1fr; grid-template-rows: 150px 1fr; } .idx-listbox { flex-direction: row; overflow-x: auto; overflow-y: hidden; } .idx-item { min-width: 140px; } }
   .board-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
   .board-list li { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 9px; background: rgba(255,255,255,.06); font-weight: 600; }
   .board-list li.me { outline: 2px solid var(--gold); }
@@ -800,15 +809,19 @@
 </div>
 
 <div id="indexModal" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="idxTitle">
-  <div class="card panel idx-card">
-    <h2 id="idxTitle">Tank Index</h2>
-    <input type="text" id="idxSearch" placeholder="Search tanks (name or type)…" autocomplete="off" maxlength="30" aria-label="Search tanks">
-    <div id="idxResults" class="idx-results hidden"></div>
-    <div id="idxView"></div>
-    <div class="row-btns">
-      <button type="button" class="btn alt" id="idxBack">Back</button>
-      <button type="button" class="btn alt" id="idxHome">Default</button>
-      <button type="button" class="btn alt" data-close="index">Close</button>
+  <div class="idx-shell panel">
+    <div class="idx-left">
+      <div class="idx-title" id="idxTitle">&#128216; Index</div>
+      <input type="text" id="idxSearch" placeholder="Search" autocomplete="off" maxlength="30" aria-label="Search tanks">
+      <div id="idxList" class="idx-listbox"></div>
+    </div>
+    <div class="idx-right">
+      <div class="idx-bar">
+        <button type="button" class="btn alt" id="idxBack">Back</button>
+        <div id="idxInfo" class="idx-info"></div>
+        <button type="button" class="idx-x" data-close="index" aria-label="Close">&#10005;</button>
+      </div>
+      <div id="idxWrap" class="idx-wrap"><div id="idxStage" class="idx-stage"></div></div>
     </div>
   </div>
 </div>

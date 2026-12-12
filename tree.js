@@ -15,8 +15,9 @@
 // ============================================================================================================
 //  EASY EDITING  (this is the only file you need to touch to change the tank tree)
 // ============================================================================================================
-//  REMOVE a tank   - add its key to DISABLED just below (or delete its line in TREE). Nothing breaks: tanks that
+//  REMOVE a tank   - add its key to DISABLED just below, or move its line from TREE down to SHELF. Nothing breaks: tanks that
 //                    evolved from it now evolve from ITS parents instead, so the tree stays connected.
+//  TURN ON a tank  - the SHELF holds 113 finished tanks that are switched off (several still need work). Move a line from SHELF up into TREE.
 //  ADD a tank      - add a line to MY_TANKS at the bottom of this file (a template is there). Give it a new key,
 //                    a name, the level it unlocks at, which tank(s) it evolves from, a family and some barrels.
 //                    It shows up as an evolution choice of those tanks automatically.
@@ -24,7 +25,6 @@
 //  Server and players must all use the SAME tree.js (the server refuses players whose copy differs, so refresh after changing it).
 export const DISABLED = [
   // 'scatter',        <- example: removes Scatter; Grapeshot would then evolve from Fiveway
-  'blastLord', 'twinblast', 'triblast', 'fourblast', 'thunderblast', 'stormblast',      // the Blast Lord line (removed for now: delete these names to bring it back)
 ];
 
 // Tanks marked  quest: true  below are the ones that are earned through quests in the original game.
@@ -48,13 +48,14 @@ export function buildTree(mk, H) {
     sg: { label: 'Shotgun', bw: 1.0, bl: 1.2, pellets: 5, spread: .26, reload: 2.2, dmg: .55, bspeed: 1.15, bsize: .8, pen: 2.0, recoil: 30, life: 1.0 },
     hv: { label: 'Heavy', bw: 1.2, bl: 1.3, bspeed: .7, life: 2.6, bsize: 2.0, dmg: 2.0, pen: 2.2, reload: 1.6, hp: 1.3, speed: .85, recoil: 6 },
     cl: { label: 'Cluster', bw: .9, bl: 1.4, bspeed: .85, life: .9, bsize: 1.4, dmg: .9, pen: 1.4, reload: 1.3, recoil: 2, spread: .02 },
-    fr: { label: 'Freezer', bw: .7, bl: 1.6, reload: .7, dmg: .6, bsize: .95, pen: .8, bspeed: 1.0, slow: 1.2, recoil: .2, spread: .03, life: 2.0 },
-    fl: { label: 'Flame', bw: .9, bl: 1.2, reload: .06, dmg: .22, bspeed: .75, bsize: 1.25, pen: .4, life: .5, spread: .2, recoil: .05 },
+    fr: { label: 'Freezer', bw: .7, bl: 1.6, reload: .7, dmg: .6, bsize: .95, pen: .8, bspeed: 1.0, slow: 1.2, fx: 2, recoil: .2, spread: .03, life: 2.0 },      // fx 2 = glowing ice shots
+    fl: { label: 'Flame', bw: .9, bl: 1.2, reload: .06, dmg: .18, bspeed: .75, bsize: 1.25, pen: .4, life: .5, spread: .2, recoil: .05, fx: 1, burn: 1.2 },   // fx 1 = fire shots that set targets alight
     rl: { label: 'Railgun', bw: .55, bl: 2.7, rail: true, beamMult: 13, meleeResist: .35, bspeed: 1.2, hp: .3, speed: .95, body: .5, size: 1.05, recoil: 22 },
   };
   const ALT = { barrels: [[-.5, 0], [.5, 0]] };
 
   const TREE = [
+
     // ------------------------------------------------------------------ Shooter
     ['basic', 'Default', 0, [], 'sh', [[0, 0]], { reload: 1, dmg: 1, bsize: 1, pen: 1, recoil: .5, spread: 0, bw: .68, bl: 1.75, life: 2.2 }],
     ['double', 'Double', 15, ['basic'], 'sh', ALT.barrels, { alt: true, spread: .02, reload: .62, dmg: .8, bsize: .9, pen: .66, recoil: .3, bw: .5, bl: 1.7 }],
@@ -83,7 +84,32 @@ export function buildTree(mk, H) {
     ['orchestra', 'Orchestra', 130, ['quad'], 'sh', groups(4, 3, .5), { recoil: 0 }],
     ['ultra', 'ULTRA', 130, ['twelveway'], 'sh', ring(16), { recoil: 0 }],
     ['prime', 'Prime', 200, ['orbitronSr'], 'sh', ring(12), { recoil: 0, dmg: .9, pen: 1.3, hp: 1.8, size: 1.3 }],
-    ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { recoil: 0, dmg: 1.0, pen: 1.4, hp: 2.2, size: 1.4, quest: true }],
+    ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { recoil: 0, dmg: 1.0, pen: 1.4, hp: 2.2, size: 1.4 }],
+
+    // ------------------------------------------------------------------ Railgun
+    ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],
+    ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[-.55, 0], [.55, 0]], { beamMult: 9, bw: .6, hp: .35, size: 1.1 }],      // one beam per barrel
+    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[-.8, 0], [0, 0], [.8, 0]], { beamMult: 7.5, bw: .6, hp: .4, size: 1.2 }],
+
+    // ------------------------------------------------------------------ Freezer
+    ['freezer', 'Freezer', 15, ['basic'], 'fr', [[0, 0]], {}],
+    ['doubleFreezer', 'Double Freezer', 30, ['freezer'], 'fr', ALT.barrels, { alt: true, reload: .5 }],
+    ['tripleFreezer', 'Triple Freezer', 60, ['doubleFreezer'], 'fr', fan(3, 36), { slow: 1.4 }],
+    ['megaFreezer', 'Mega Freezer', 80, ['tripleFreezer'], 'fr', [[0, 0]], { bsize: 1.7, dmg: 1.3, reload: 1.0, slow: 2.2, pen: 1.4, bw: .9 }],
+
+    // ------------------------------------------------------------------ Flame
+    ['flame', 'Flame', 15, ['basic'], 'fl', [[0, 0]], {}],
+    ['doubleFlame', 'Double Flame', 30, ['flame'], 'fl', ALT.barrels, { alt: true, reload: .05 }],
+    ['tripleFlame', 'Triple Flame', 60, ['doubleFlame'], 'fl', fan(3, 30), { reload: .09 }],
+    ['megaFlame', 'Mega Flame', 80, ['tripleFlame'], 'fl', [[0, 0]], { bsize: 2, dmg: .3, reload: .08, life: .6, bw: 1.2 }],
+    ['flareback', 'Flareback', 110, ['megaFlame'], 'fl', [[0, 0], rear], { bsize: 2, dmg: .32, reload: .09, life: .65, bw: 1.2, hp: 1.3 }],
+  ];
+
+  // ------------------------------------------------------------------ SHELF: tanks that are turned OFF
+  // These are finished lines that are not in the game right now (several still need work). To turn one on, MOVE its line up into TREE
+  // (its parents must be in TREE too). They are plain data here and have no effect on the game.
+  // eslint-disable-next-line no-unused-vars
+  const SHELF = [
 
     // ------------------------------------------------------------------ Shooter + Sniper
     ['seeker', 'Seeker', 30, ['scout'], 'sh', [[0, 0]], { bspeed: 1.5, life: 2.8, dmg: 1.1, reload: .8, pen: .9, spread: .01 }],
@@ -225,24 +251,6 @@ export function buildTree(mk, H) {
     ['delta', 'Delta', 150, ['fracture', 'breaker'], 'cl', [[0, 0], [0, 25], [0, -25]], { bsize: 1.5, frag: { n: 9 }, hp: 1.5, reload: 1.1 }],
     ['omega', 'Omega', 150, ['fracture', 'breaker'], 'cl', [[0, 0]], { bsize: 2.4, dmg: 1.6, frag: { n: 16 }, hp: 1.6, reload: 1.6 }],
     ['recursive', 'Recursive', 150, ['fracture', 'breaker'], 'cl', [[0, 0]], { bsize: 1.8, frag: { n: 6, sub: { n: 5 } }, hp: 1.5, reload: 1.4 }],
-
-    // ------------------------------------------------------------------ Railgun
-    ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],
-    ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[0, 0]], { beamMult: 16, beamWide: 1.4, bw: .8 }],
-    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[0, 0]], { beamMult: 19, beamWide: 1.8, bw: 1.0, hp: .4 }],
-
-    // ------------------------------------------------------------------ Freezer
-    ['freezer', 'Freezer', 15, ['basic'], 'fr', [[0, 0]], {}],
-    ['doubleFreezer', 'Double Freezer', 30, ['freezer'], 'fr', ALT.barrels, { alt: true, reload: .5 }],
-    ['tripleFreezer', 'Triple Freezer', 60, ['doubleFreezer'], 'fr', fan(3, 36), { slow: 1.4 }],
-    ['megaFreezer', 'Mega Freezer', 80, ['tripleFreezer'], 'fr', [[0, 0]], { bsize: 1.7, dmg: 1.3, reload: 1.0, slow: 2.2, pen: 1.4, bw: .9 }],
-
-    // ------------------------------------------------------------------ Flame
-    ['flame', 'Flame', 15, ['basic'], 'fl', [[0, 0]], {}],
-    ['doubleFlame', 'Double Flame', 30, ['flame'], 'fl', ALT.barrels, { alt: true, reload: .05 }],
-    ['tripleFlame', 'Triple Flame', 60, ['doubleFlame'], 'fl', fan(3, 30), { reload: .09 }],
-    ['megaFlame', 'Mega Flame', 80, ['tripleFlame'], 'fl', [[0, 0]], { bsize: 2, dmg: .5, reload: .08, life: .6, bw: 1.2 }],
-    ['flareback', 'Flareback', 110, ['megaFlame'], 'fl', [[0, 0], rear], { bsize: 2, dmg: .55, reload: .09, life: .65, bw: 1.2, hp: 1.3 }],
   ];
 
   // ------------------------------------------------------------------ YOUR OWN TANKS: add lines here

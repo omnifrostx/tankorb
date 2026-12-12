@@ -312,7 +312,7 @@ function snapshot(c) {
     if (dx * dx + dz * dz > R2) continue;
     seenB.add(b.id);
     bl.push(b.id, r1(b.x), r1(b.z), r2(b.r));
-    if (!known.bullets.has(b.id)) { known.bullets.add(b.id); bn.push([b.id, b.hex, r2(b.y), b.owner ? b.owner.id : 0]); }
+    if (!known.bullets.has(b.id)) { known.bullets.add(b.id); bn.push([b.id, b.hex, r2(b.y), b.owner ? b.owner.id : 0, b.fx || 0, r2(b.life0 || 0)]); }
   }
   for (const id of known.bullets) if (!seenB.has(id)) known.bullets.delete(id);
 

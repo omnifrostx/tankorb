@@ -243,15 +243,39 @@ bulletMesh.count = 0;
 bulletMesh.setColorAt(0, new THREE.Color(0xffffff));   // allocates instanceColor
 scene.add(bulletMesh);
 const tmpColor = new THREE.Color();
+// Fire and ice bullets are drawn separately: unlit and glowing, and fire shifts yellow -> red and swells as it burns out
+const fxMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.5, 10, 8),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending }), CFG.MAX_BULLETS);
+fxMesh.frustumCulled = false;
+fxMesh.count = 0;
+fxMesh.setColorAt(0, new THREE.Color(0xffffff));
+scene.add(fxMesh);
+const FIRE_A = new THREE.Color(0xfff07a), FIRE_B = new THREE.Color(0xff3a00), ICE_A = new THREE.Color(0xe9fbff), ICE_B = new THREE.Color(0x7fd3ff);
 
 function syncBullets() {
-  const r2 = (G.render + 4) * (G.render + 4);
-  let n = 0;
+  const r2 = (G.render + 4) * (G.render + 4), now = performance.now();
+  let n = 0, m = 0;
   for (const b of bullets) {
     const dx = b.x - player.px, dz = b.z - player.pz;
     if (dx * dx + dz * dz > r2) continue;
     dummy.position.set(b.x, b.y, b.z);
     dummy.rotation.set(0, 0, 0);
+    if (b.fx) {
+      // how far through its life this bullet is (0 new .. 1 gone): offline bullets count their life down, online ones are timed here
+      const f = b.born !== undefined ? Math.min(1, (now - b.born) / 1000 / Math.max(.1, b.life0 || .5)) : 1 - b.life / Math.max(.1, b.life0 || 1);
+      if (b.fx === 1) {
+        dummy.scale.setScalar(b.size * (.55 + f * 1.1) * (1 + .18 * Math.sin(now * .05 + b.id * 7)));
+        tmpColor.copy(FIRE_A).lerp(FIRE_B, Math.min(1, f * 1.2));
+      } else {
+        dummy.scale.setScalar(b.size * (1 + .08 * Math.sin(now * .02 + b.id)));
+        tmpColor.copy(ICE_A).lerp(ICE_B, .5 + .5 * Math.sin(now * .01 + b.id * 3));
+      }
+      dummy.updateMatrix();
+      fxMesh.setMatrixAt(m, dummy.matrix);
+      fxMesh.setColorAt(m, tmpColor);
+      m++;
+      continue;
+    }
     dummy.scale.setScalar(b.size);
     dummy.updateMatrix();
     bulletMesh.setMatrixAt(n, dummy.matrix);
@@ -262,6 +286,9 @@ function syncBullets() {
   bulletMesh.count = n;
   bulletMesh.instanceMatrix.needsUpdate = true;
   bulletMesh.instanceColor.needsUpdate = true;
+  fxMesh.count = m;
+  fxMesh.instanceMatrix.needsUpdate = true;
+  fxMesh.instanceColor.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -473,7 +500,7 @@ function buildTankView(t) {
 function buildBarrels(v, t) {
   while (v.pivot.children.length) v.pivot.remove(v.pivot.children[0]);
   while (v.spikes.children.length) v.spikes.remove(v.spikes.children[0]);
-  v.orb = null; v.laser = null;
+  v.orbs = []; v.lasers = [];
   const c = CLASSES[t.cls];
   const w = c.bw, ln = c.bl;
   const barrelGeo = geo(`b${w}|${ln}`, () => new THREE.CylinderGeometry(w / 2, w / 2, ln, 12).rotateX(Math.PI / 2).translate(0, 0, .35 + ln / 2));
@@ -487,15 +514,20 @@ function buildBarrels(v, t) {
     arm.add(barrel, tip);
     v.pivot.add(arm);
   }
-  if (c.rail) {                                  // railgun: glowing charge orb at the muzzle + a thin aiming laser that brightens as it charges
+  if (c.rail) {                                  // railgun: every barrel gets its own glowing orb and thin aiming laser (Double / Triple Railgun fire one beam per barrel)
     const tipZ = .35 + ln;
-    const orb = new THREE.Mesh(geo('orb', () => new THREE.SphereGeometry(.5, 14, 10)),
-      new THREE.MeshBasicMaterial({ color: 0x9ff3ff, transparent: true, opacity: .8, depthWrite: false }));
-    orb.position.z = tipZ + .15;
-    const laser = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xff5a4f, transparent: true, opacity: 0, depthWrite: false }));
-    laser.position.z = tipZ;
-    v.pivot.add(orb, laser);
-    v.orb = orb; v.laser = laser;
+    for (const [off, ang] of c.barrels) {
+      const arm = new THREE.Group();
+      arm.rotation.y = ang * Math.PI / 180;
+      const orb = new THREE.Mesh(geo('orb', () => new THREE.SphereGeometry(.5, 14, 10)),
+        new THREE.MeshBasicMaterial({ color: 0x9ff3ff, transparent: true, opacity: .8, depthWrite: false }));
+      orb.position.set(off, 0, tipZ + .15);
+      const laser = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xff5a4f, transparent: true, opacity: 0, depthWrite: false }));
+      laser.position.set(off, 0, tipZ);
+      arm.add(orb, laser);
+      v.pivot.add(arm);
+      v.orbs.push(orb); v.lasers.push(laser);
+    }
   }
   const spikeGeo = geo('spike', () => new THREE.BoxGeometry(.8, .5, .8));
   for (let i = 0; i < c.spikes; i++) {
@@ -522,19 +554,23 @@ function syncTanks(dt) {
     v.g.position.set(t.px, 0, t.pz);
     v.g.scale.setScalar(t.sizeF);
     v.pivot.rotation.y = t.aim;
-    if (v.orb) {
-      const ch = t.charge || 0, ready = !!t.railReady;   // orb size follows the energy bar; the laser shows while a shot is ready
-      v.orb.visible = ch > .03;
-      if (v.orb.visible) {
-        v.orb.scale.setScalar((.25 + ch * .8) * (1 + .1 * Math.sin(performance.now() * .04 * (1 + 2 * ch))));
-        v.orb.material.opacity = (.3 + .5 * ch) * (ready ? 1 : .6);
-        v.orb.material.color.setHex(ready ? 0xffffff : 0x9ff3ff);
+    if (v.orbs && v.orbs.length) {
+      const ch = t.charge || 0, ready = !!t.railReady;   // orb size follows the energy bar; the lasers show while a shot is ready
+      for (const orb of v.orbs) {
+        orb.visible = ch > .03;
+        if (orb.visible) {
+          orb.scale.setScalar((.25 + ch * .8) * (1 + .1 * Math.sin(performance.now() * .04 * (1 + 2 * ch))));
+          orb.material.opacity = (.3 + .5 * ch) * (ready ? 1 : .6);
+          orb.material.color.setHex(ready ? 0xffffff : 0x9ff3ff);
+        }
       }
-      v.laser.visible = ready && t.beamLen > 1;
-      if (v.laser.visible) {                       // the group is scaled by the tank size, so undo that for the laser
-        const w = .2 / t.sizeF;
-        v.laser.scale.set(w, w, (t.beamLen - 1.5) / t.sizeF);
-        v.laser.material.opacity = .4;
+      for (const laser of v.lasers) {
+        laser.visible = ready && t.beamLen > 1;
+        if (laser.visible) {                       // the group is scaled by the tank size, so undo that for the laser
+          const w = .2 / t.sizeF;
+          laser.scale.set(w, w, (t.beamLen - 1.5) / t.sizeF);
+          laser.material.opacity = .4;
+        }
       }
     }
     if (v.spikes.children.length) { v.spin += dt * 2.4; v.spikes.rotation.y = v.spin; }
@@ -1212,18 +1248,6 @@ let idxKey = 'basic';
 const idxVisible = (k) => !!CLASSES[k] && (!CLASSES[k].admin || Acc.can('panel'));        // staff-only tanks stay hidden from everyone else
 const idxFrom = (k) => (CLASSES[k].from || []).filter(idxVisible);
 const idxInto = (k) => CLASSES[k].nxt.filter(idxVisible);
-function idxRoute(target) {                                           // shortest way from Default to this tank
-  const prev = new Map([['basic', null]]), q = ['basic'];
-  while (q.length) {
-    const k = q.shift();
-    if (k === target) break;
-    for (const n of idxInto(k)) if (!prev.has(n)) { prev.set(n, k); q.push(n); }
-  }
-  if (!prev.has(target)) return [];
-  const path = [];
-  for (let k = target; k !== null; k = prev.get(k)) path.unshift(k);
-  return path;
-}
 function idxSpecial(c) {
   const out = [];
   if (c.rail) out.push('railgun beam');
@@ -1234,87 +1258,114 @@ function idxSpecial(c) {
   if (c.spikes > 0) out.push(`${c.spikes} spikes`);
   return out;
 }
-function idxChip(key) {
-  const c = CLASSES[key], b = document.createElement('button');
-  b.type = 'button'; b.className = 'idx-chip' + (c.locked ? ' locked' : ''); b.title = c.locked ? `${c.name} (quest tank: not obtainable right now)` : c.name;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64; drawTankIcon(cv, key);
-  const nm = document.createElement('span'); nm.textContent = c.name;
-  const lv = document.createElement('em'); lv.textContent = c.locked ? `Lv ${c.lvl} \u{1F512}` : `Lv ${c.lvl}`;
-  b.append(cv, nm, lv);
-  b.addEventListener('click', () => idxShow(key));
-  return b;
+// the list on the left (rebuilt each time the Index opens, so staff-only tanks only show for staff)
+function idxBuildList() {
+  const box = $('idxList');
+  box.innerHTML = '';
+  const keys = Object.keys(CLASSES).filter(idxVisible).sort((a, b) => CLASSES[a].lvl - CLASSES[b].lvl || CLASSES[a].name.localeCompare(CLASSES[b].name));
+  for (const k of keys) {
+    const c = CLASSES[k], b = document.createElement('button');
+    b.type = 'button'; b.className = 'idx-item' + (c.locked ? ' locked' : ''); b.dataset.key = k;
+    b.dataset.q = (c.name + ' ' + (c.desc || '')).toLowerCase();
+    const cv = document.createElement('canvas'); cv.width = cv.height = 40; drawTankIcon(cv, k);
+    const nm = document.createElement('span'); nm.textContent = c.name;
+    b.append(nm, cv);
+    b.addEventListener('click', () => idxShow(k));
+    box.appendChild(b);
+  }
 }
-function idxSection(view, title, keys, none) {
-  const h = document.createElement('div'); h.className = 'idx-sec'; h.textContent = title; view.appendChild(h);
-  if (!keys.length) { const p = document.createElement('div'); p.className = 'idx-none'; p.textContent = none; view.appendChild(p); return; }
-  const list = document.createElement('div'); list.className = 'idx-list';
-  for (const k of keys) list.appendChild(idxChip(k));
-  view.appendChild(list);
+function idxFilter() {
+  const q = $('idxSearch').value.trim().toLowerCase();
+  for (const b of $('idxList').children) b.hidden = !!q && !b.dataset.q.includes(q);
 }
+// the tree on the right: the chosen tank in the middle, what it evolved from BELOW it, what it can become ABOVE it (rows = levels)
+const IDX = { W: 88, H: 78, ROW: 124, PAD: 22, LBL: 130 };
 function idxShow(key, push = true) {
   if (!idxVisible(key)) key = 'basic';
   if (push && key !== idxKey) idxHist.push(idxKey);
   idxKey = key;
-  const c = CLASSES[key], view = $('idxView');
-  view.innerHTML = '';
-  const top = document.createElement('div'); top.className = 'idx-top';
-  const cv = document.createElement('canvas'); cv.width = cv.height = 112; drawTankIcon(cv, key);
-  const info = document.createElement('div');
-  const h = document.createElement('h3'); h.textContent = c.name;
-  const p1 = document.createElement('p'); p1.textContent = `${c.desc} · unlocks at level ${c.lvl}` + (c.barrels.length ? ` · ${c.barrels.length} barrel${c.barrels.length === 1 ? '' : 's'}` : ' · no gun (body damage)');
-  info.append(h, p1);
-  const sp = idxSpecial(c);
-  if (sp.length) { const p2 = document.createElement('p'); p2.textContent = sp.join(' · '); info.appendChild(p2); }
-  if (c.locked) { const pl = document.createElement('p'); pl.textContent = 'Quest tank: not obtainable right now.'; info.appendChild(pl); }
-  if (c.tags && c.tags.length) { const p3 = document.createElement('p'); p3.textContent = `Original ability: ${c.tags.join(', ')} (not in this game yet)`; info.appendChild(p3); }
-  top.append(cv, info); view.appendChild(top);
-  const route = idxRoute(key);
-  if (route.length > 1) {
-    const h2 = document.createElement('div'); h2.className = 'idx-sec'; h2.textContent = 'Route from Default'; view.appendChild(h2);
-    const r = document.createElement('div'); r.className = 'idx-route';
-    route.forEach((k, i) => {
-      if (i) r.appendChild(document.createTextNode('→'));
-      if (k === key) { const b = document.createElement('b'); b.textContent = CLASSES[k].name; r.appendChild(b); }
-      else { const b = document.createElement('button'); b.type = 'button'; b.textContent = CLASSES[k].name; b.addEventListener('click', () => idxShow(k)); r.appendChild(b); }
-    });
-    view.appendChild(r);
+  const c = CLASSES[key], stage = $('idxStage'), wrap = $('idxWrap');
+  stage.innerHTML = '';
+  // rows: children (above), the tank itself, parents (below); highest level at the top
+  const rowsMap = new Map();
+  const add = (role, k) => { const id = role + CLASSES[k].lvl; if (!rowsMap.has(id)) rowsMap.set(id, { role, lvl: CLASSES[k].lvl, keys: [] }); rowsMap.get(id).keys.push(k); };
+  const kids = idxInto(key), pars = idxFrom(key);
+  kids.forEach((k) => add('c', k)); add('s', key); pars.forEach((k) => add('p', k));
+  const order = { c: 0, s: 1, p: 2 };
+  const rows = [...rowsMap.values()].sort((a, b) => b.lvl - a.lvl || order[a.role] - order[b.role]);
+  rows.forEach((r) => r.keys.sort((a, b) => CLASSES[a].name.localeCompare(CLASSES[b].name)));
+  const widest = Math.max(...rows.map((r) => r.keys.length));
+  const W = Math.max(wrap.clientWidth || 600, widest * IDX.W + IDX.LBL + IDX.PAD * 2);
+  const mid = (W - IDX.LBL) / 2, Hh = IDX.PAD * 2 + rows.length * IDX.ROW;
+  stage.style.width = W + 'px'; stage.style.height = Hh + 'px';
+  const pos = new Map(), svgNS = 'http://www.w3.org/2000/svg';
+  rows.forEach((r, i) => {
+    const top = IDX.PAD + i * IDX.ROW;
+    if (i % 2 === 0) { const band = document.createElement('div'); band.className = 'idx-band'; band.style.top = (top - 14) + 'px'; band.style.height = IDX.ROW + 'px'; stage.appendChild(band); }
+    const lr = document.createElement('div'); lr.className = 'idx-lblrow'; lr.style.top = (top + IDX.H - 6) + 'px'; lr.style.width = W + 'px';
+    const lbl = document.createElement('div'); lbl.className = 'idx-lvl'; lbl.textContent = `Level ${r.lvl}`;
+    lr.appendChild(lbl); stage.appendChild(lr);
+    const start = mid - (r.keys.length * IDX.W) / 2;
+    r.keys.forEach((k, j) => pos.set(k, { x: start + j * IDX.W + IDX.W / 2, y: top, role: r.role }));
+  });
+  // connecting lines first, so the cards sit on top of them
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('width', W); svg.setAttribute('height', Hh);
+  const me = pos.get(key);
+  const line = (pts) => {
+    for (const [w, col] of [[7, '#5f6f8c'], [3.5, '#ffffff']]) {
+      const pl = document.createElementNS(svgNS, 'polyline');
+      pl.setAttribute('points', pts.map((p) => p.join(',')).join(' ')); pl.setAttribute('fill', 'none');
+      pl.setAttribute('stroke', col); pl.setAttribute('stroke-width', w); pl.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(pl);
+    }
+  };
+  for (const k of kids) { const u = pos.get(k), bus = u.y + IDX.H + 20; line([[u.x, u.y + IDX.H], [u.x, bus], [me.x, bus], [me.x, me.y]]); }
+  for (const k of pars) { const l = pos.get(k), bus = me.y + IDX.H + 20; line([[me.x, me.y + IDX.H], [me.x, bus], [l.x, bus], [l.x, l.y]]); }
+  stage.appendChild(svg);
+  for (const [k, p] of pos) {
+    const ck = CLASSES[k], b = document.createElement('button');
+    b.type = 'button'; b.className = 'idx-node' + (k === key ? ' sel' : '') + (ck.locked ? ' locked' : '');
+    b.style.left = (p.x - IDX.W / 2 + 2) + 'px'; b.style.top = p.y + 'px'; b.style.width = (IDX.W - 4) + 'px';
+    b.title = ck.locked ? `${ck.name} (quest tank: not obtainable right now)` : ck.name;
+    const nm = document.createElement('em'); nm.textContent = ck.name;
+    const box = document.createElement('i'), cv = document.createElement('canvas'); cv.width = cv.height = 52; drawTankIcon(cv, k);
+    box.appendChild(cv); b.append(nm, box);
+    b.addEventListener('click', () => { if (k !== idxKey) idxShow(k); });
+    stage.appendChild(b);
   }
-  idxSection(view, 'Evolves from', idxFrom(key), key === 'basic' ? 'The starting tank.' : 'Nothing: this tank is not reachable.');
-  idxSection(view, 'Can evolve into', idxInto(key), 'Final form: nothing beyond this.');
+  const tag = document.createElement('div'); tag.className = 'idx-tag'; tag.textContent = 'class ' + (c.desc || '');
+  tag.style.left = Math.max(4, me.x - IDX.W / 2 - 96) + 'px'; tag.style.top = (me.y + IDX.H / 2 + 8) + 'px'; stage.appendChild(tag);
+  // info line
+  const bits = [`Level ${c.lvl}`, c.barrels.length ? `${c.barrels.length} barrel${c.barrels.length === 1 ? '' : 's'}` : 'no gun (body damage)', ...idxSpecial(c)];
+  const info = $('idxInfo');
+  info.innerHTML = '';
+  const nameEl = document.createElement('b'); nameEl.textContent = c.name;
+  info.append(nameEl, document.createElement('br'), document.createTextNode(bits.join(' \u00b7 ')));
+  if (c.locked) info.append(document.createElement('br'), document.createTextNode('Quest tank: not obtainable right now.'));
+  if (c.tags && c.tags.length) info.append(document.createElement('br'), document.createTextNode(`Original ability: ${c.tags.join(', ')} (not in this game yet)`));
+  if (!kids.length) info.append(document.createElement('br'), document.createTextNode('Final form: nothing beyond this.'));
   $('idxBack').disabled = !idxHist.length;
-}
-function idxSearchRun() {
-  const q = $('idxSearch').value.trim().toLowerCase(), box = $('idxResults');
-  box.innerHTML = '';
-  if (!q) { box.classList.add('hidden'); return; }
-  const keys = Object.keys(CLASSES).filter(idxVisible);
-  const score = (k) => { const c = CLASSES[k], n = c.name.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : (c.desc || '').toLowerCase().includes(q) ? 3 : 9; };
-  const hits = keys.filter((k) => score(k) < 9).sort((a, b) => score(a) - score(b) || CLASSES[a].lvl - CLASSES[b].lvl).slice(0, 12);
-  box.classList.remove('hidden');
-  if (!hits.length) { const p = document.createElement('div'); p.className = 'idx-none'; p.textContent = 'No tank by that name.'; box.appendChild(p); return; }
-  for (const k of hits) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'idx-res';
-    const cv = document.createElement('canvas'); cv.width = cv.height = 36; drawTankIcon(cv, k);
-    const nm = document.createElement('span'); nm.textContent = CLASSES[k].name;
-    const lv = document.createElement('em'); lv.textContent = `${CLASSES[k].desc} · Lv ${CLASSES[k].lvl}`;
-    b.append(cv, nm, lv);
-    b.addEventListener('click', () => { $('idxSearch').value = ''; box.classList.add('hidden'); idxShow(k); });
-    box.appendChild(b);
+  for (const b of $('idxList').children) {
+    const on = b.dataset.key === key;
+    b.classList.toggle('sel', on);
+    if (on) b.scrollIntoView({ block: 'nearest' });
   }
+  wrap.scrollTo({ top: Math.max(0, me.y + IDX.H / 2 - wrap.clientHeight / 2), left: Math.max(0, me.x - wrap.clientWidth / 2) });
 }
 function openIndex() {
   $('indexModal').classList.remove('hidden');
-  $('idxSearch').value = ''; $('idxResults').classList.add('hidden');
+  $('idxSearch').value = '';
+  idxBuildList();
   idxShow(idxVisible(idxKey) ? idxKey : 'basic', false);
 }
 $('navIndex').addEventListener('click', openIndex);
-$('idxSearch').addEventListener('input', idxSearchRun);
+$('idxSearch').addEventListener('input', idxFilter);
 $('idxSearch').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { const first = $('idxResults').querySelector('.idx-res'); if (first) first.click(); }
+  if (e.key === 'Enter') { const first = [...$('idxList').children].find((b) => !b.hidden); if (first) first.click(); }
   if (e.key !== 'Escape') e.stopPropagation();                         // typing here must never reach the game's controls (Esc still closes the window)
 });
 $('idxBack').addEventListener('click', () => { if (idxHist.length) idxShow(idxHist.pop(), false); });
-$('idxHome').addEventListener('click', () => idxShow('basic'));
 
 function renderEvoPanel() {
   if (!evoOpen) return;

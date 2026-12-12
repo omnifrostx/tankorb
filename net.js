@@ -195,14 +195,14 @@ function applySnapshot(m) {
   }
 
   // --- bullets ---
-  if (m.bn) for (const [id, hex, y, own] of m.bn) bstatic.set(id, { hex, y, own: own === state.id });
+  if (m.bn) for (const [id, hex, y, own, fx, l0] of m.bn) bstatic.set(id, { hex, y, own: own === state.id, fx: fx || 0, l0: l0 || 0 });
   const seenB = new Set();
   for (let i = 0; i < m.bl.length; i += 4) {
     const id = m.bl[i], x = m.bl[i + 1], z = m.bl[i + 2], r = m.bl[i + 3];
     let b = bmap.get(id);
     if (!b) {
       const st = bstatic.get(id) || { hex: 0xffffff, y: .6 };
-      b = { id, x, z, y: st.y, r, size: r * 2, hex: st.hex, vx: 0, vz: 0, dead: false, track: new Track(), endAt: 0, own: !!st.own };
+      b = { id, x, z, y: st.y, r, size: r * 2, hex: st.hex, vx: 0, vz: 0, dead: false, track: new Track(), endAt: 0, own: !!st.own, fx: st.fx || 0, life0: st.l0 || 0, born: at };
       bmap.set(id, b); bullets.push(b);
     }
     b.r = r; b.size = r * 2; b.endAt = 0;
