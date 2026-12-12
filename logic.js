@@ -82,6 +82,7 @@ export const xpNeed = (L) => Math.round(30 + 1.3125 * L * L);
 // spread = random wobble for single-bullet guns; for pellet guns it is the half-angle of an even fan.
 // ---------------------------------------------------------------------------
 import { buildTree } from './tree.js';
+import { TANK_CONFIG } from './tanks-config.js';
 
 function mk(name, barrels, lvl, nxt, desc, o = {}) {
   return Object.assign({
@@ -106,6 +107,8 @@ export const CLASSES = {
     { bw: 1.5, bl: 1.35, pellets: 6, spread: .0085, reload: .14, dmg: .9, bspeed: 2.4, gamma: 10, bsize: 3.15, pen: 4.1, recoil: 32, life: 2.8, size: 1.2, hp: .75, admin: true }),
 };
 CLASSES.basic.nxt.push('STORM');            // staff only (hidden from everyone else)
+// tanks-config.js holds the final numbers of every tank (edit them there); they replace whatever tree.js worked out for that tank
+for (const [k, o] of Object.entries(TANK_CONFIG)) if (CLASSES[k]) Object.assign(CLASSES[k], o);
 // The whole tree lives in tree.js. Energy-bar railgun notes: every shot costs part of the bar (1/2 with no upgrades, down to 1/3 at max
 // Charge Speed) and fires a hitscan beam that pierces everything in a line. Beam range comes from Bullet Speed, Beam Power sets how well
 // the beam punches through tanks with lots of Bullet Health (and how fast the bar refills). Glass cannon: very low health, and its beam
@@ -416,6 +419,7 @@ export class Tank {
     this.bulletHex = hsv(style.body[0], Math.min(1, style.body[1] + .25), style.body[2] * .95);
     this.bodyHex = hsv(style.body[0], style.body[1], style.body[2]);
     this.target = null; this.wander = null; this.think = 0;
+    this.threat = null; this.threatT = 0;                    // whoever last hit this bot: it fights back for a few seconds
     this.strafe = Math.random() < .5 ? -1 : 1;
     this.lx = x; this.lz = z; this.stuckT = .7; this.stuck = 0;       // bots use these to get unstuck from walls
     this.fixedClass = false; this.admin = false;                       // admin-spawned bots keep the class they were given
@@ -597,6 +601,7 @@ function hurtTank(t, amt, attacker) {
   if (t.dead) return;
   // fighting another tank starts a human's reset cooldown (hitting a tank, or being hit by one)
   if (attacker && attacker !== t) {
+    if (!t.isPlayer && attacker.px !== undefined && !attacker.dead) { t.threat = attacker; t.threatT = G.t + 6; }   // bots remember who hit them
     if (t.isPlayer) t.combatUntil = G.t + CFG.COMBAT_TIME;
     if (attacker.isPlayer) attacker.combatUntil = G.t + CFG.COMBAT_TIME;
   }
@@ -784,13 +789,14 @@ function lineClear(x1, z1, x2, z2) {
 const cand = [];
 function botThink(b, dt, out) {
   b.think -= dt;
+  const tpos = (o) => (o instanceof Tank ? [o.px, o.pz] : [o.x, o.z]);
   if (b.think <= 0) {
-    b.think = rand(.4, 1.0);
+    b.think = rand(.25, .6);
     cand.length = 0;
     for (const o of tanks) {
       if (o === b) continue;
       const d = Math.hypot(o.px - b.px, o.pz - b.pz) * .75;       // slightly prefer fights
-      if (d < 40) cand.push({ o, d });
+      if (d < 45) cand.push({ o, d });
     }
     for (const s of shapesNear(b.px, b.pz, 40, nearBot)) {
       if (s.dead) continue;
@@ -798,11 +804,21 @@ function botThink(b, dt, out) {
       if (d < 40) cand.push({ o: s, d });
     }
     cand.sort((p, q) => p.d - q.d);
-    b.target = null;
+    let best = null, bestD = 1e9;
     for (let i = 0; i < cand.length && i < 6; i++) {               // nearest target with a clear line of sight
-      const o = cand[i].o, ox = o instanceof Tank ? o.px : o.x, oz = o instanceof Tank ? o.pz : o.z;
-      if (lineClear(b.px, b.pz, ox, oz)) { b.target = o; break; }
+      const o = cand[i].o, [ox, oz] = tpos(o);
+      if (lineClear(b.px, b.pz, ox, oz)) { best = o; bestD = cand[i].d; break; }
     }
+    // Stay on a fight: keep the current target while it is alive and in range (no flip-flopping, so the gun never stops mid-fight),
+    // and hit back at whoever just hurt us, even through a wall or from far away.
+    const cur = b.target;
+    let keep = null;
+    if (b.threat && !b.threat.dead && G.t < b.threatT && Math.hypot(b.threat.px - b.px, b.threat.pz - b.pz) < 90) keep = b.threat;
+    else if (cur && !cur.dead) {
+      const [cx, cz] = tpos(cur), cd = Math.hypot(cx - b.px, cz - b.pz);
+      if (cd < 55 && (cd * .75 <= bestD * 1.6 + 6 || !best) && (lineClear(b.px, b.pz, cx, cz) || cur instanceof Tank)) keep = cur;
+    }
+    b.target = keep || best;
     if (Math.random() < .3) b.strafe *= -1;
     if (!b.target && (Math.random() < .5 || !b.wander)) {
       const lim = ARENA - 10;
@@ -812,16 +828,18 @@ function botThink(b, dt, out) {
   out.x = 0; out.z = 0;
   const tg = b.target;
   if (tg && !tg.dead) {
-    const tx = tg instanceof Tank ? tg.px : tg.x, tz = tg instanceof Tank ? tg.pz : tg.z;
+    const [tx, tz] = tpos(tg);
     const dx = tx - b.px, dz = tz - b.pz, d = Math.hypot(dx, dz) || .001;
     b.aim = Math.atan2(dx, dz) + Math.sin(G.t * 3 + b.level) * .05;
     if (!b.barrels.length) { out.x = dx / d; out.z = dz / d; }      // rammers just charge
     else {
-      const far = b.rail ? 38 : 14, near = b.rail ? 24 : 7;          // railgun bots like some distance
+      // how far this tank's shots reach decides how close it wants to be (flamethrowers must get close, snipers stay back)
+      const reach = b.rail ? 70 : Math.max(10, b.bspeed * (CLASSES[b.cls].life || 2) * .9);
+      const far = b.rail ? 38 : Math.min(16, reach * .6), near = b.rail ? 24 : Math.min(7, reach * .25);
       if (d > far) { out.x = dx / d; out.z = dz / d; }
       else if (d < near) { out.x = -dx / d; out.z = -dz / d; }
       else { out.x = (dz / d) * b.strafe; out.z = (-dx / d) * b.strafe; }
-      if (d < (b.rail ? 60 : 30)) b.shoot();
+      if (d < reach) b.shoot();                                     // keep firing whenever the target is in reach
     }
   } else if (b.wander) {
     const dx = b.wander.x - b.px, dz = b.wander.z - b.pz, d = Math.hypot(dx, dz);
@@ -885,7 +903,7 @@ function clashBullets(dt) {
       const l = cells.get(i * 8192 + j);
       if (!l) continue;
       for (const o of l) {
-        if (o.i <= b.i || o.owner === b.owner || o.dead || b.dead) continue;
+        if (o.i <= b.i || o.owner === b.owner || o.dead || b.dead || b.fx || o.fx) continue;      // fire and ice spray passes through bullets (and they through it)
         // closest approach during this frame (bullets are fast, so test the path, not just the end point)
         const vx = b.vx - o.vx, vz = b.vz - o.vz;
         const p0x = b.x - o.x - vx * dt, p0z = b.z - o.z - vz * dt;

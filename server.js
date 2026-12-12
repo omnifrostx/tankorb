@@ -1,4 +1,4 @@
-// server.js - the authoritative multiplayer server for Sphere Siege ("FFA Online").
+// server.js - the authoritative multiplayer server for Tank Orb ("FFA Online").
 //
 //   node server.js            (needs Node 18 or newer, nothing to install)
 //
@@ -433,5 +433,5 @@ server.on('upgrade', (req, sock) => {
   c.onClose = () => drop(c);
 });
 
-server.listen(PORT, () => log(`Sphere Siege server on port ${PORT}  (bots ${BOTS}, max players ${MAX_PLAYERS})`));
+server.listen(PORT, () => log(`Tank Orb server on port ${PORT}  (bots ${BOTS}, max players ${MAX_PLAYERS})`));
 process.on('SIGTERM', () => { log('shutting down'); for (const c of conns) c.close(1001, 'restart'); server.close(); setTimeout(() => process.exit(0), 300); });

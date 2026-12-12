@@ -31,6 +31,10 @@ export const DISABLED = [
 // While this is false they are NOT obtainable by players (staff can still use them). Set it to true to let everyone evolve into them.
 export const QUEST_TANKS_OBTAINABLE = false;
 
+// Tier bonus (applied to every tank by its unlock level): health x (1 + level/HP), bullet damage x (1 + level/DMG), bullet health x (1 + level/PEN).
+// Smaller numbers = bigger bonus for the late tanks. Hyper (level 300) gets x6 health and x3.5 damage with the defaults below.
+export const TIER = { HP: 60, DMG: 120, PEN: 150 };
+
 export function buildTree(mk, H) {
   const { fan, ring, row } = H;
   const groups = (k, per, gap) => ring(k).flatMap(([, a]) => Array.from({ length: per }, (_, i) => [(i - (per - 1) / 2) * gap, a]));
@@ -38,7 +42,7 @@ export function buildTree(mk, H) {
 
   // ---- family defaults (before barrel-count scaling) ----
   const FAM = {
-    sh: { label: 'Shooter', bw: .55, bl: 1.6, reload: .85, dmg: .7, bsize: .85, pen: .7, recoil: .25, spread: .03, life: 2.0 },
+    sh: { label: 'Shooter', bw: .55, bl: 1.6, reload: .95, dmg: 1.0, bsize: .9, pen: .95, recoil: .25, spread: .03, life: 2.1 },
     sn: { label: 'Sniper', bw: .5, bl: 2.5, reload: 1.5, dmg: 2.0, bspeed: 2.0, bsize: .75, pen: 1.15, recoil: .7, life: 3.4, hp: .85, speed: .93, spread: 0 },
     sp: { label: 'Spammer', bw: .9, bl: 1.3, reload: .3, dmg: .42, bspeed: 1.05, bsize: .7, pen: .5, recoil: .2, spread: .07 },
     gt: { label: 'Spammer (Gatler)', bw: .5, bl: 1.8, alt: true, reload: .14, dmg: .42, bspeed: 1.1, bsize: .62, pen: .55, recoil: .1, spread: .06, life: 1.8 },
@@ -48,9 +52,9 @@ export function buildTree(mk, H) {
     sg: { label: 'Shotgun', bw: 1.0, bl: 1.2, pellets: 5, spread: .26, reload: 2.2, dmg: .55, bspeed: 1.15, bsize: .8, pen: 2.0, recoil: 30, life: 1.0 },
     hv: { label: 'Heavy', bw: 1.2, bl: 1.3, bspeed: .7, life: 2.6, bsize: 2.0, dmg: 2.0, pen: 2.2, reload: 1.6, hp: 1.3, speed: .85, recoil: 6 },
     cl: { label: 'Cluster', bw: .9, bl: 1.4, bspeed: .85, life: .9, bsize: 1.4, dmg: .9, pen: 1.4, reload: 1.3, recoil: 2, spread: .02 },
-    fr: { label: 'Freezer', bw: .7, bl: 1.6, reload: .7, dmg: .6, bsize: .95, pen: .8, bspeed: 1.0, slow: 1.2, fx: 2, heat: 'ice', recoil: .2, spread: .03, life: 2.0 },      // fx 2 = glowing ice shots
-    fl: { label: 'Flame', bw: .9, bl: 1.2, reload: .06, dmg: .18, bspeed: .75, bsize: 1.25, pen: .4, life: .5, spread: .2, recoil: .05, fx: 1, burn: 1.2, heat: 'fire' },   // fx 1 = fire shots that set targets alight
-    rl: { label: 'Railgun', bw: .55, bl: 2.7, rail: true, beamMult: 13, meleeResist: .35, bspeed: 1.2, hp: .5, speed: .95, body: .5, size: 1.05, recoil: 22 },
+    fr: { label: 'Freezer', bw: .7, bl: 1.6, reload: .7, dmg: 1.1, bsize: .95, pen: .8, bspeed: 1.0, slow: 1.2, fx: 2, heat: 'ice', recoil: .2, spread: .03, life: 2.0 },      // fx 2 = glowing ice shots
+    fl: { label: 'Flame', bw: .9, bl: 1.2, reload: .06, dmg: .4, bspeed: .75, bsize: 1.25, pen: .4, life: .5, spread: .2, recoil: .05, fx: 1, burn: 1.2, heat: 'fire' },   // fx 1 = fire shots that set targets alight
+    rl: { label: 'Railgun', bw: .55, bl: 2.7, rail: true, beamMult: 20, meleeResist: .35, bspeed: 1.2, hp: .5, speed: .95, body: .5, size: 1.05, recoil: 22 },
   };
   const ALT = { barrels: [[-.5, 0], [.5, 0]] };
 
@@ -71,7 +75,7 @@ export function buildTree(mk, H) {
     ['triple', 'Triple', 42, ['triway'], 'sh', fan(3, 44), { life: 2.0 }],
     ['fourDouble', 'FourDouble', 60, ['triDouble'], 'sh', [...row(4, .5), rear], {}],
     ['orbitronJr', 'Orbitron Jr', 60, ['apex'], 'sh', [[0, 0], [0, 120], [0, -120]], {}],
-    ['rocket', 'Rocket', 60, ['guardian'], 'sh', [[0, 0]], { reload: 1.05, dmg: 1.5, bsize: 1.35, bspeed: 1.15, pen: 1.2, bw: .8, recoil: 2 }],
+    ['rocket', 'Rocket', 60, ['guardian'], 'sh', [[0, 0]], { reload: .85, dmg: 1.6, bsize: 1.35, bspeed: 1.15, pen: 1.2, bw: .8, recoil: 2 }],
     ['scatter', 'Scatter', 60, ['fiveway'], 'sh', fan(7, 120), {}],
     ['grapeshot', 'Grapeshot', 80, ['scatter'], 'sh', fan(9, 150), {}],
     ['orbitron', 'Orbitron', 80, ['orbitronJr'], 'sh', ring(6), { recoil: 0 }],
@@ -88,21 +92,21 @@ export function buildTree(mk, H) {
 
     // ------------------------------------------------------------------ Railgun
     ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],
-    ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[-.5, 0, .75], [.5, 0, .75]], { beamMult: 9, bw: .6, hp: .55, size: 1.1 }],      // laid out like the Double tank; one beam per barrel: [offset, angle, beam half-width] (the beams overlap, so there are no gaps)
-    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[-.75, 0, .8], [0, 0, .9, 1.5], [.75, 0, .8]], { beamMult: 6, bw: .6, hp: .6, size: 1.2 }],      // three barrels packed tight, thick middle one (4th number = thickness); the beams overlap into one wide beam
+    ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[-.5, 0, .75], [.5, 0, .75]], { beamMult: 14, bw: .6, hp: .55, size: 1.1 }],      // laid out like the Double tank; one beam per barrel: [offset, angle, beam half-width] (the beams overlap, so there are no gaps)
+    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[-.75, 0, .8], [0, 0, .9, 1.5], [.75, 0, .8]], { beamMult: 9.5, bw: .6, hp: .6, size: 1.2 }],      // three barrels packed tight, thick middle one (4th number = thickness); the beams overlap into one wide beam
 
     // ------------------------------------------------------------------ Freezer
     ['freezer', 'Freezer', 15, ['basic'], 'fr', [[0, 0]], {}],
     ['doubleFreezer', 'Double Freezer', 30, ['freezer'], 'fr', ALT.barrels, { alt: true, reload: .5 }],
     ['tripleFreezer', 'Triple Freezer', 60, ['doubleFreezer'], 'fr', fan(3, 36), { slow: 1.4 }],
-    ['megaFreezer', 'Mega Freezer', 80, ['tripleFreezer'], 'fr', [[0, 0]], { bsize: 1.7, dmg: 1.3, reload: 1.0, slow: 2.2, pen: 1.4, bw: .9 }],
+    ['megaFreezer', 'Mega Freezer', 80, ['tripleFreezer'], 'fr', [[0, 0]], { bsize: 1.7, dmg: 2.2, reload: 1.0, slow: 2.2, pen: 1.4, bw: .9 }],
 
     // ------------------------------------------------------------------ Flame
     ['flame', 'Flame', 15, ['basic'], 'fl', [[0, 0]], {}],
     ['doubleFlame', 'Double Flame', 30, ['flame'], 'fl', ALT.barrels, { alt: true, reload: .05 }],
     ['tripleFlame', 'Triple Flame', 60, ['doubleFlame'], 'fl', fan(3, 30), { reload: .09 }],
-    ['megaFlame', 'Mega Flame', 80, ['tripleFlame'], 'fl', [[0, 0]], { bsize: 2, dmg: .3, reload: .08, life: .6, bw: 1.2 }],
-    ['flareback', 'Flareback', 110, ['megaFlame'], 'fl', [[0, 0], rear], { bsize: 2, dmg: .32, reload: .09, life: .65, bw: 1.2, hp: 1.3 }],
+    ['megaFlame', 'Mega Flame', 80, ['tripleFlame'], 'fl', [[0, 0]], { bsize: 2, dmg: .6, reload: .08, life: .6, bw: 1.2 }],
+    ['flareback', 'Flareback', 110, ['megaFlame'], 'fl', [[0, 0], rear], { bsize: 2, dmg: .65, reload: .09, life: .65, bw: 1.2, hp: 1.3 }],
   ];
 
   // ------------------------------------------------------------------ SHELF: tanks that are turned OFF
@@ -292,15 +296,22 @@ export function buildTree(mk, H) {
     const alt = tw.alt || base.alt;
     const vol = alt || f.rail ? 0 : Math.max(0, barrels.length - 1);
     if (vol) {
-      if (base.dmg !== undefined) base.dmg /= 1 + .06 * vol;
-      if (base.reload !== undefined) base.reload *= 1 + .025 * vol;
-      if (base.pen !== undefined) base.pen = Math.min(base.pen * 1.25, base.pen * (1 + .02 * vol));
+      if (base.dmg !== undefined) base.dmg /= 1 + .035 * vol;
+      if (base.reload !== undefined) base.reload *= 1 + .015 * vol;
+      if (base.pen !== undefined) base.pen = Math.min(base.pen * 1.25, base.pen * (1 + .012 * vol));
       base.hp = (base.hp || 1) * Math.min(1.5, 1 + .015 * vol);
       base.size = (base.size || 1) * Math.min(1.25, 1 + .008 * vol);
       if (base.bsize !== undefined) base.bsize *= Math.max(.7, 1 - .012 * vol);
     }
     const { tags, quest, ...rest } = tw;
-    const c = mk(name, barrels, lvl, [], f.label, { ...base, ...rest, quest: !!quest, locked: !!quest && !QUEST_TANKS_OBTAINABLE });
+    const o = { ...base, ...rest, quest: !!quest, locked: !!quest && !QUEST_TANKS_OBTAINABLE };
+    // Higher tiers are tougher and hit harder (levels themselves give no health, so the TIER of the tank does): the later in the tree, the bigger the bonus.
+    if (!o.admin) {
+      o.hp = (o.hp === undefined ? 1 : o.hp) * (1 + lvl / TIER.HP);
+      if (o.dmg !== undefined) o.dmg *= 1 + lvl / TIER.DMG;
+      if (o.pen !== undefined) o.pen *= 1 + lvl / TIER.PEN;
+    }
+    const c = mk(name, barrels, lvl, [], f.label, o);
     c.from = from; c.fam = fam; c.tags = tags || [];
     out[key] = c;
   }
