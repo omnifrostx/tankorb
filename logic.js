@@ -49,6 +49,8 @@ export const shardsForShape = (k) => (k >= 3 ? k - 2 : 0);                      
 export const RAIL = {
   COST_START: 1 / 2,    // share of the bar one shot costs with no upgrades
   COST_MAX: 1 / 3,      // ...and with Charge Speed maxed: the bar holds 3 shots at best
+  BULLET_DRAIN: .6,     // share of a bullet's health that comes off the beam when it crosses it (the bullet itself loses the beam's full power)
+  WALL_DECAY: .6,       // a crowd of bullets (Ultra and other spray tanks): the 2nd bullet the beam crosses only takes this share of its health off the beam, the 3rd this squared, ... so a wall can slow a beam but not stop it forever
   PEN_MULT: 1.6,        // beam power vs bullets: Beam Power x this is what the beam has to burn through enemy bullets (see fireBeam)
   CD_START: 1.5,        // seconds between shots with no upgrades
   CD_MAX: .5,           // ...and with Charge Speed maxed
@@ -923,12 +925,14 @@ function burst(b) {
 const nearBeam = [], beamSeen = new Set();
 // how far the beam travels from the muzzle (walls stop it)
 // Where one beam starts and which way it points. Each barrel of a railgun fires its own beam (Double / Triple Railgun).
-function beamOrigin(t, off, ang) {
-  const aim = t.aim + ang * Math.PI / 180, sx = Math.sin(aim), cz = Math.cos(aim), m = t.muzzleLen * t.sizeF, sf = t.sizeF;
-  return { aim, sx, cz, x0: t.px + sx * m + cz * off * sf, z0: t.pz + cz * m - sx * off * sf };
+// A barrel is [offset, angle] or [offset, angle, beamHalfWidth, thickness]: with a beam half-width its beam scales with the tank like the
+// barrel does, so barrels placed (half-width + neighbour's half-width) apart fire beams that TOUCH and act as one wide beam.
+function beamOrigin(t, b) {
+  const off = b[0], ang = b[1], aim = t.aim + ang * Math.PI / 180, sx = Math.sin(aim), cz = Math.cos(aim), m = t.muzzleLen * t.sizeF, sf = t.sizeF;
+  return { aim, sx, cz, x0: t.px + sx * m + cz * off * sf, z0: t.pz + cz * m - sx * off * sf, half: b.length > 2 ? b[2] * sf : RAIL.BEAM_HALF, k: b[3] || 1 };
 }
 function beamReach(t, o) {
-  if (!o) { const br = t.barrels[0] || [0, 0]; o = beamOrigin(t, br[0], br[1]); }
+  if (!o) o = beamOrigin(t, t.barrels[0] || [0, 0]);
   const len = t.beamRange;
   for (let d = 2; d <= len; d += 2) if (touchesWall(o.x0 + o.sx * d, o.z0 + o.cz * d, .35)) return Math.max(0, d - 2);
   return len;
@@ -949,14 +953,15 @@ function railTick(t, dt) {
 }
 function fireBeam(t) {
   const c = CLASSES[t.cls];
-  for (const [off, ang] of (t.barrels.length ? t.barrels : [[0, 0]])) fireOneBeam(t, c, beamOrigin(t, off, ang));
+  for (const b of (t.barrels.length ? t.barrels : [[0, 0]])) fireOneBeam(t, c, beamOrigin(t, b));
   const sx = Math.sin(t.aim), cz = Math.cos(t.aim), kick = c.recoil * (t.isPlayer ? 1 : .35);
   t.vx -= sx * kick; t.vz -= cz * kick;
   emit({ t: 'shot', x: t.px, z: t.pz, src: t.id, heavy: true, rapid: false });
 }
 function fireOneBeam(t, c, o) {
   const { sx, cz, x0, z0 } = o, len = beamReach(t, o);
-  const dmg = 6 * c.pen * t.dmgPerBh * (1 + .04 * statEff(t.upg.bhealth)) * c.beamMult, half = RAIL.BEAM_HALF * (c.beamWide || 1);   // flat base damage (Beam Power only adds a little); the rest of Beam Power is penetration
+  const dmg = 6 * c.pen * t.dmgPerBh * (1 + .04 * statEff(t.upg.bhealth)) * c.beamMult * o.k,        // o.k: a thicker barrel's beam hits harder
+     half = o.half * (c.beamWide || 1);   // flat base damage (Beam Power only adds a little); the rest of Beam Power is penetration
   // Everything the beam can touch, nearest first. Enemy BULLETS shield what is behind them: the beam has "power" (Beam Power),
   // each bullet it crosses takes that much off the beam AND the beam takes the bullet's health off its power (like a bullet clash).
   // A weakened beam hits softer; at 0 it stops dead. So a high-Bullet-Health tank hides behind its own bullets, but you can aim through
@@ -987,14 +992,14 @@ function fireOneBeam(t, c, o) {
   }
   hits.sort((p, q) => p.a - q.a);
   const W0 = Math.max(1, t.beamPower * RAIL.PEN_MULT);
-  let W = W0, endLen = len;
+  let W = W0, endLen = len, crossed = 0;
   for (const h of hits) {
     if (W <= 0) break;
     if (h.b) {
       const b = h.b;
       if (b.dead) continue;
       const w = W;
-      W -= b.bh; b.bh -= w;
+      W -= b.bh * RAIL.BULLET_DRAIN * Math.pow(RAIL.WALL_DECAY, crossed++); b.bh -= w;           // a bullet takes BULLET_DRAIN of its health off the beam, and each extra bullet in a crowd takes less (WALL_DECAY)
       if (b.bh <= 0) b.dead = true;
       if (nearPlayer(b.x, b.z)) emit({ t: 'clash', x: b.x, z: b.z });
       if (W <= 0) endLen = Math.max(0, h.a);                           // the beam ends at the bullet that stopped it
@@ -1010,7 +1015,7 @@ function fireOneBeam(t, c, o) {
     o.vx += sx * .8 * k; o.vz += cz * .8 * k;
     emit({ t: 'hit', x: o.px, z: o.pz, src: o.id });
   }
-  emit({ t: 'beam', x: x0, z: z0, aim: o.aim, len: endLen, hex: t.bulletHex, src: t.id });
+  emit({ t: 'beam', x: x0, z: z0, aim: o.aim, len: endLen, w: half, hex: t.bulletHex, src: t.id });
 }
 
 const botMove = { x: 0, z: 0 };

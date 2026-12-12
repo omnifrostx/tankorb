@@ -380,6 +380,7 @@ function spawnBeam(e) {
     fx = { kind: 'beam', g, outer, inner, outerMat, innerMat, age: 0, dur: .45 };
   }
   fx.age = 0;
+  fx.wk = (e.w || 1.25) / 1.25;                       // beams can be thicker or thinner (Double / Triple Railgun)
   fx.outerMat.color.setHex(e.hex);
   fx.g.position.set(e.x, 1, e.z);
   fx.g.rotation.y = e.aim;
@@ -407,8 +408,8 @@ function updateFx(dt) {
       fx.mats[0].opacity = fx.mats[1].opacity = 1 - t;
     } else if (fx.kind === 'beam') {
       const k = 1 - t;
-      fx.outer.scale.set(.35 + 2.6 * k * k, .35 + 2.6 * k * k, 1);
-      fx.inner.scale.set(.12 + .9 * k, .12 + .9 * k, 1);
+      fx.outer.scale.set((.35 + 2.6 * k * k) * fx.wk, (.35 + 2.6 * k * k) * fx.wk, 1);
+      fx.inner.scale.set((.12 + .9 * k) * fx.wk, (.12 + .9 * k) * fx.wk, 1);
       fx.outerMat.opacity = k * .6;
       fx.innerMat.opacity = Math.min(1, k * 1.6);
     } else if (fx.kind === 'bullet') {
@@ -503,9 +504,10 @@ function buildBarrels(v, t) {
   v.orbs = []; v.lasers = [];
   const c = CLASSES[t.cls];
   const w = c.bw, ln = c.bl;
-  const barrelGeo = geo(`b${w}|${ln}`, () => new THREE.CylinderGeometry(w / 2, w / 2, ln, 12).rotateX(Math.PI / 2).translate(0, 0, .35 + ln / 2));
-  const tipGeo = geo(`t${w}|${ln}`, () => new THREE.CylinderGeometry(w * .64, w * .64, .3, 12).rotateX(Math.PI / 2).translate(0, 0, .35 + ln - .15));
-  for (const [off, ang] of c.barrels) {
+  for (const bd of c.barrels) {
+    const off = bd[0], ang = bd[1], ww = w * (bd[3] || 1);                   // a barrel can be thicker than the class default (4th number)
+    const barrelGeo = geo(`b${ww}|${ln}`, () => new THREE.CylinderGeometry(ww / 2, ww / 2, ln, 12).rotateX(Math.PI / 2).translate(0, 0, .35 + ln / 2));
+    const tipGeo = geo(`t${ww}|${ln}`, () => new THREE.CylinderGeometry(ww * .64, ww * .64, .3, 12).rotateX(Math.PI / 2).translate(0, 0, .35 + ln - .15));
     const arm = new THREE.Group();
     arm.rotation.y = ang * Math.PI / 180;
     const barrel = new THREE.Mesh(barrelGeo, mat(L.hsv(0, 0, .17)));
@@ -516,12 +518,14 @@ function buildBarrels(v, t) {
   }
   if (c.rail) {                                  // railgun: every barrel gets its own glowing orb and thin aiming laser (Double / Triple Railgun fire one beam per barrel)
     const tipZ = .35 + ln;
-    for (const [off, ang] of c.barrels) {
+    for (const bd of c.barrels) {
+      const off = bd[0], ang = bd[1];
       const arm = new THREE.Group();
       arm.rotation.y = ang * Math.PI / 180;
       const orb = new THREE.Mesh(geo('orb', () => new THREE.SphereGeometry(.5, 14, 10)),
         new THREE.MeshBasicMaterial({ color: 0x9ff3ff, transparent: true, opacity: .8, depthWrite: false }));
       orb.position.set(off, 0, tipZ + .15);
+      orb.userData.k = bd[3] || 1;
       const laser = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xff5a4f, transparent: true, opacity: 0, depthWrite: false }));
       laser.position.set(off, 0, tipZ);
       arm.add(orb, laser);
@@ -559,7 +563,7 @@ function syncTanks(dt) {
       for (const orb of v.orbs) {
         orb.visible = ch > .03;
         if (orb.visible) {
-          orb.scale.setScalar((.25 + ch * .8) * (1 + .1 * Math.sin(performance.now() * .04 * (1 + 2 * ch))));
+          orb.scale.setScalar((.25 + ch * .8) * orb.userData.k * (1 + .1 * Math.sin(performance.now() * .04 * (1 + 2 * ch))));
           orb.material.opacity = (.3 + .5 * ch) * (ready ? 1 : .6);
           orb.material.color.setHex(ready ? 0xffffff : 0x9ff3ff);
         }
@@ -1226,9 +1230,10 @@ function drawTankIcon(cv, key) {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate((i / c.spikes) * Math.PI * 2); ctx.translate(0, -1.3 * S); ctx.rotate(Math.PI / 4);
     ctx.fillStyle = '#4d4d58'; ctx.fillRect(-.42 * S, -.42 * S, .84 * S, .84 * S); ctx.restore();
   }
-  for (const [off, ang] of c.barrels) {                               // barrels point up
+  for (const bd of c.barrels) {                                       // barrels point up
+    const off = bd[0], ang = bd[1];
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang * Math.PI / 180);
-    const w = c.bw * S, l = c.bl * S, y0 = -(.35 * S + l);
+    const w = c.bw * (bd[3] || 1) * S, l = c.bl * S, y0 = -(.35 * S + l);
     ctx.fillStyle = '#2b2b33'; ctx.fillRect(off * S - w / 2, y0, w, l);
     ctx.fillStyle = '#6b6b78'; ctx.fillRect(off * S - w * .64, y0, w * 1.28, .3 * S);
     ctx.restore();

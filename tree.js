@@ -88,8 +88,8 @@ export function buildTree(mk, H) {
 
     // ------------------------------------------------------------------ Railgun
     ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],
-    ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[-.55, 0], [.55, 0]], { beamMult: 9, bw: .6, hp: .35, size: 1.1 }],      // one beam per barrel
-    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[-.8, 0], [0, 0], [.8, 0]], { beamMult: 7.5, bw: .6, hp: .4, size: 1.2 }],
+    ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[-.8, 0, .8], [.8, 0, .8]], { beamMult: 9, bw: .6, hp: .35, size: 1.1 }],      // one beam per barrel; [offset, angle, beam half-width]: placed one half-width + half-width apart so the beams TOUCH
+    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[-1.4, 0, .5], [0, 0, .9, 1.9], [1.4, 0, .5]], { beamMult: 6, bw: .6, hp: .4, size: 1.2 }],      // thick middle barrel (4th number = thickness); beams .5 + .9 + .5 wide, all touching
 
     // ------------------------------------------------------------------ Freezer
     ['freezer', 'Freezer', 15, ['basic'], 'fr', [[0, 0]], {}],
