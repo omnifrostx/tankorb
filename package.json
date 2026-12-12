@@ -1,9 +1,9 @@
 {
-  "name": "sphere-siege",
+  "name": "tank-orb",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Sphere Siege - browser tank game with an optional online server",
+  "description": "Tank Orb - browser tank game with an optional online server",
   "engines": { "node": ">=18" },
   "scripts": { "start": "node server.js" }
 }
