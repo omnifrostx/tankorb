@@ -91,6 +91,8 @@ function mk(name, barrels, lvl, nxt, desc, o = {}) {
     bsize: 1, pen: 1, hp: 1, speed: 1, body: 1, gamma: 0, recoil: .35, spikes: 0, size: 1, life: 2.2,
     rail: false, beamMult: 0, meleeResist: 1, beamWide: 1,     // rail = charge-and-fire beam tank; meleeResist = beam damage taken by melee tanks; beamWide = beam thickness
     heat: '',                                     // 'fire' | 'ice': a heat bar instead of ammo (Flame / Freezer tanks)
+    range: 0, cone: 0,                            // flame / freezer breath: how far it reaches and its half-angle (radians)
+    beamPct: 0,                                   // railgun: share of the target's MAX health each beam also takes
     fx: 0, burn: 0,                               // fx: how bullets look (1 fire, 2 ice)  burn: seconds a hit sets the target on fire
     home: 0, slow: 0, frag: null,                  // home: bullets steer at enemies (rad/s)  slow: seconds their hits slow a tank  frag: { n, sub } bullets burst into fragments
     from: [], tags: [], fam: '',
@@ -466,6 +468,7 @@ export class Tank {
     this.heat = c.heat || '';
     this.kind = this.melee ? 'melee' : this.rail ? 'rail' : this.heat === 'fire' ? 'flame' : this.heat === 'ice' ? 'freezer' : 'gun';  // decides how the upgrade rows are named
     // Flame / Freezer: the bar is how long you can fire. Total Heat (Cold) = seconds of nonstop fire from a full bar; Charge Rate = fire rate AND how fast the bar refills.
+    this.breathRange = (c.range || 0) * (1 + .06 * u.bspeed);                       // Flame Range / Freeze Range upgrades
     this.heatSeconds = HEAT.SECONDS + HEAT.PER_TOTAL * u.bhealth;
     this.heatRegen = HEAT.REGEN_BASE + HEAT.REGEN_PER * u.reload;
     // Railgun: Charge Speed (reload stat) = cheaper shots, a shorter charge-up, a shorter wait between shots, and a faster-refilling bar.
@@ -558,7 +561,8 @@ export class Tank {
     if (this.heat) {                                                   // Flame / Freezer: needs heat in the bar; run dry and you must let it refill a bit
       if (this.dead) return;
       if (this.overheated || this.charge <= 0) { this.overheated = true; return; }
-      this.heatHold = true;                                            // (holding fire stops the bar refilling)
+      this.heatHold = true;                                            // holding fire = breathing flame / frost (see heatTick): no bullets at all
+      return;
     }
     if (this.cool > 0 || this.dead || !this.barrels.length) return;
     const c = CLASSES[this.cls];
@@ -834,8 +838,8 @@ function botThink(b, dt, out) {
     if (!b.barrels.length) { out.x = dx / d; out.z = dz / d; }      // rammers just charge
     else {
       // how far this tank's shots reach decides how close it wants to be (flamethrowers must get close, snipers stay back)
-      const reach = b.rail ? 70 : Math.max(10, b.bspeed * (CLASSES[b.cls].life || 2) * .9);
-      const far = b.rail ? 38 : Math.min(16, reach * .6), near = b.rail ? 24 : Math.min(7, reach * .25);
+      const reach = b.rail ? 70 : b.heat ? Math.max(4, b.breathRange * .9) : Math.max(10, b.bspeed * (CLASSES[b.cls].life || 2) * .9);
+      const far = b.rail ? 38 : Math.min(16, reach * .6), near = b.rail ? 24 : b.heat ? Math.min(3, reach * .25) : Math.min(7, reach * .25);
       if (d > far) { out.x = dx / d; out.z = dz / d; }
       else if (d < near) { out.x = -dx / d; out.z = -dz / d; }
       else { out.x = (dz / d) * b.strafe; out.z = (-dx / d) * b.strafe; }
@@ -994,13 +998,47 @@ function railTick(t, dt) {
   t.railReady = ready;
   t.beamLen = (ready || t.wind > 0) ? beamReach(t) : 0;                 // the renderer draws the thin aiming laser with this
 }
-// Flame / Freezer: the heat bar refills the moment you stop firing.
+// Flame / Freezer: holding fire breathes a cone of fire / frost (no bullets). The bar burns down while you breathe and refills the moment you stop.
 function heatTick(t, dt) {
-  if (t.heatHold) t.charge = Math.max(0, t.charge - dt / t.heatSeconds);     // holding fire burns the bar down: a full bar = heatSeconds of fire
-  else t.charge = Math.min(1, t.charge + t.heatRegen * dt);                  // let go and it starts refilling at once
+  const firing = t.heatHold && !t.overheated && t.charge > 0;
+  t.wind = firing ? 1 : 0;                                                   // (sent to clients so they draw the flame)
+  if (firing) { t.charge = Math.max(0, t.charge - dt / t.heatSeconds); breathe(t, dt); }
+  else t.charge = Math.min(1, t.charge + t.heatRegen * dt);
   t.heatHold = false;
   if (t.charge <= 0) t.overheated = true;
   else if (t.overheated && t.charge >= HEAT.RESUME) t.overheated = false;
+}
+// Everything inside the cone in front of ANY barrel takes damage every frame (once, however many cones it stands in: more barrels = wider
+// coverage, not more damage). Flame also sets targets alight, frost slows them.
+function breathe(t, dt) {
+  const c = CLASSES[t.cls], bars = t.barrels.length ? t.barrels : [[0, 0]];
+  const dps = t.bh * t.dmgPerBh / Math.max(.045, t.reload);                  // same damage maths as a stream of bullets used to be
+  const dmg = dps * dt, range = t.breathRange, cone = c.cone;
+  t.breathSnd = (t.breathSnd || 0) - dt;
+  if (t.breathSnd <= 0) { t.breathSnd = .2; emit({ t: 'shot', x: t.px, z: t.pz, src: t.id, heavy: false, rapid: true }); }
+  const origins = bars.map((b) => beamOrigin(t, b));
+  // is the point (x, z) with radius r inside the cone of one of the barrels?  (returns that barrel's origin)
+  const inCone = (x, z, r) => {
+    for (const o of origins) {
+      const dx = x - o.x0, dz = z - o.z0, d = Math.hypot(dx, dz);
+      if (d > range + r) continue;
+      let da = Math.atan2(dx, dz) - o.aim; da -= Math.round(da / (Math.PI * 2)) * Math.PI * 2;
+      if (Math.abs(da) <= cone + Math.atan2(r, Math.max(d, .5))) return o;
+    }
+    return null;
+  };
+  for (const v of tanks) {
+    if (v === t || v.dead) continue;
+    const o = inCone(v.px, v.pz, v.radius);
+    if (!o || !lineClear(o.x0, o.z0, v.px, v.pz)) continue;                  // walls stop it
+    hurtTank(v, dmg, t);
+    if (c.burn) { v.burnT = Math.max(v.burnT, G.t + c.burn); v.burnSrc = t; v.burnDps = Math.max(v.burnDps, dps * .3); }
+    if (c.slow) v.slowT = Math.max(v.slowT, G.t + c.slow);
+  }
+  for (const s of loaded) {
+    if (s.dead || !inCone(s.x, s.z, s.radius)) continue;
+    hurtShape(s, dmg, t);
+  }
 }
 function fireBeam(t) {
   const c = CLASSES[t.cls];
@@ -1010,7 +1048,7 @@ function fireBeam(t) {
   emit({ t: 'shot', x: t.px, z: t.pz, src: t.id, heavy: true, rapid: false });
 }
 function fireOneBeam(t, c, o) {
-  const { sx, cz, x0, z0 } = o, len = beamReach(t, o);
+  const { sx, cz, x0, z0 } = o, kk = o.k, len = beamReach(t, o);
   const dmg = 6 * c.pen * t.dmgPerBh * (1 + .04 * statEff(t.upg.bhealth)) * c.beamMult * o.k,        // o.k: a thicker barrel's beam hits harder
      half = o.half * (c.beamWide || 1);   // flat base damage (Beam Power only adds a little); the rest of Beam Power is penetration
   // Everything the beam can touch, nearest first. Enemy BULLETS shield what is behind them: the beam has "power" (Beam Power),
@@ -1061,8 +1099,10 @@ function fireOneBeam(t, c, o) {
     const o = h.o;
     if (o.dead) continue;
     // melee tanks shrug the beam off; everyone else resists in proportion to their Bullet Health vs our Beam Power
-    const pen = o.melee ? c.meleeResist : Math.min(1.2, Math.max(.25, Math.pow(t.beamPower / Math.max(1, o.bh), .75)));
-    hurtTank(o, dmg * k * pen, t);
+    const pen = o.melee ? c.meleeResist : Math.min(1.2, Math.max(.5, Math.pow(t.beamPower / Math.max(1, o.bh), .6)));
+    // on top of the flat damage, every beam also takes a share of the target's MAX health (beamPct), so a railgun stays dangerous against the huge late-tree tanks
+    const pct = (c.beamPct || 0) * kk * (1 + .03 * statEff(t.upg.bhealth)) * o.maxHp * (o.melee ? c.meleeResist : 1);
+    hurtTank(o, (dmg * pen + pct) * k, t);
     o.vx += sx * .8 * k; o.vz += cz * .8 * k;
     emit({ t: 'hit', x: o.px, z: o.pz, src: o.id });
   }

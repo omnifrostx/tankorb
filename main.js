@@ -252,6 +252,61 @@ fxMesh.setColorAt(0, new THREE.Color(0xffffff));
 scene.add(fxMesh);
 const FIRE_A = new THREE.Color(0xfff07a), FIRE_B = new THREE.Color(0xff3a00), ICE_A = new THREE.Color(0xe9fbff), ICE_B = new THREE.Color(0x7fd3ff);
 
+// ---------------------------------------------------------------------------
+// Flame / frost breath: a stream of glowing particles shot out of every barrel of a tank that is breathing (t.wind > 0).
+// The damage itself is a cone worked out by the game (see breathe() in logic.js); this is only the picture of it.
+// ---------------------------------------------------------------------------
+const BREATH_MAX = 1100;
+const breathMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending });
+const flameMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.5, 8, 6), breathMat, BREATH_MAX);
+const iceMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.5), breathMat, BREATH_MAX);
+for (const m of [flameMesh, iceMesh]) { m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color(0xffffff)); scene.add(m); }
+const breath = [];                                   // live particles
+function spawnBreath(t, dt) {
+  const c = CLASSES[t.cls], ice = t.heat === 'ice', sf = t.sizeF, m = t.muzzleLen * sf;
+  t.bacc = (t.bacc || 0) + dt * (ice ? 70 : 120);
+  const n = Math.floor(t.bacc); t.bacc -= n;
+  const bars = t.barrels.length ? t.barrels : [[0, 0]];
+  for (let i = 0; i < n; i++) for (const b of bars) {
+    if (breath.length >= BREATH_MAX) return;
+    const aim = t.aim + b[1] * Math.PI / 180, sx = Math.sin(aim), cz = Math.cos(aim);
+    const a = aim + (Math.random() * 2 - 1) * Math.max(.05, c.cone) * .9;
+    const life = (ice ? .55 : .38) * (.75 + Math.random() * .5);
+    const sp = Math.max(4, t.breathRange) / life * (.7 + Math.random() * .4);
+    breath.push({
+      x: t.px + sx * m + cz * b[0] * sf, y: .9 + Math.random() * .2, z: t.pz + cz * m - sx * b[0] * sf,
+      vx: Math.sin(a) * sp + t.vx * .3, vy: ice ? .4 : 1.6, vz: Math.cos(a) * sp + t.vz * .3,
+      age: 0, life, s0: (.5 + Math.random() * .4) * sf, s1: (ice ? 1.5 : 2.6) * sf * (.8 + Math.random() * .5), ice, spin: Math.random() * 6, spinV: (Math.random() - .5) * 8,
+    });
+  }
+}
+function updateBreath(dt) {
+  for (const t of tanks) if (t.heat && t.wind > .5 && !t.dead) spawnBreath(t, dt);
+  let nf = 0, ni = 0;
+  for (let i = breath.length - 1; i >= 0; i--) {
+    const p = breath[i];
+    p.age += dt;
+    if (p.age >= p.life) { breath[i] = breath[breath.length - 1]; breath.pop(); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    p.vx *= 1 - .6 * dt; p.vz *= 1 - .6 * dt;
+    const f = p.age / p.life, fade = 1 - f * f;
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(p.spin + p.age * p.spinV, p.spin, 0);
+    dummy.scale.setScalar(p.s0 + (p.s1 - p.s0) * f);
+    dummy.updateMatrix();
+    if (p.ice) {
+      tmpColor.setRGB((.55 + .4 * (1 - f)) * fade, (.8 + .15 * (1 - f)) * fade, 1 * fade);
+      iceMesh.setMatrixAt(ni, dummy.matrix); iceMesh.setColorAt(ni, tmpColor); ni++;
+    } else {
+      // white-yellow at the nozzle, orange in the middle, deep red as it dies out
+      tmpColor.setRGB(1 * fade, (f < .35 ? .95 - f * 1.3 : .5 - (f - .35) * .7) * fade, (f < .2 ? .45 - f * 2 : .05) * fade);
+      flameMesh.setMatrixAt(nf, dummy.matrix); flameMesh.setColorAt(nf, tmpColor); nf++;
+    }
+  }
+  flameMesh.count = nf; iceMesh.count = ni;
+  for (const m of [flameMesh, iceMesh]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+}
+
 function syncBullets() {
   const r2 = (G.render + 4) * (G.render + 4), now = performance.now();
   let n = 0, m = 0;
@@ -1266,7 +1321,7 @@ const idxInto = (k) => CLASSES[k].nxt.filter(idxVisible);
 function idxSpecial(c) {
   const out = [];
   if (c.rail) out.push(c.barrels.length > 1 ? `railgun: ${c.barrels.length} beams per shot, charges up before firing` : 'railgun beam, charges up before firing');
-  if (c.heat) out.push('heat bar: fires until it runs dry, refills when you stop');
+  if (c.heat) out.push(c.heat === 'fire' ? 'breathes a cone of flame (burns), heat bar: runs dry, refills when you stop' : 'breathes a cone of frost (slows), heat bar: runs dry, refills when you stop');
   if (c.home > 0) out.push('shots steer at enemies (drone stand-in)');
   if (c.slow > 0) out.push('slows what it hits');
   if (c.frag) out.push('bullets burst into fragments');
@@ -1665,6 +1720,7 @@ function frame(now) {
   placeCrosshair(fwd);
   syncShapes();
   syncBullets();
+  updateBreath(dt);
   syncTanks(dt);
   updateFx(dt);
   syncBars(fwd, right);
