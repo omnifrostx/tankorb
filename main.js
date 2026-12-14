@@ -1364,11 +1364,7 @@ const UPG_TIPS_FREEZER = {
   reload: 'Charge rate: how fast you fire AND how fast the bar refills once you stop.',
   bhealth: 'Total cold: a bigger bar, so you can keep firing for longer before running dry.',
 };
-const UPG_TIPS_SPIKER = {
-  bspeed: 'Spike throw: how far your spikes slide out before they stop (they shoot out fast, spin, then stay put).',
-  bhealth: 'Spike health: tougher spikes survive more hits, block bullets and railgun beams for longer, and hit harder when something touches them.',
-};
-const UPG_TIPS_KIND = { melee: UPG_TIPS_MELEE, rail: UPG_TIPS_RAIL, flame: UPG_TIPS_FLAME, freezer: UPG_TIPS_FREEZER, spiker: UPG_TIPS_SPIKER };
+const UPG_TIPS_KIND = { melee: UPG_TIPS_MELEE, rail: UPG_TIPS_RAIL, flame: UPG_TIPS_FLAME, freezer: UPG_TIPS_FREEZER };
 const upgList = $('upgList');
 const upgRows = UPGRADES.map((k, i) => {
   const b = document.createElement('button');

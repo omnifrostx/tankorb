@@ -29,7 +29,7 @@ export const UPGRADE_NAMES_KIND = {
   gun: UPGRADE_NAMES,
   melee: ['Health', 'Body Damage', 'Bullet Speed', 'Reload', 'Move Speed', 'Health Regen'],
   rail: ['Health', 'Damage', 'Beam Range', 'Charge Speed', 'Move Speed', 'Beam Power'],
-  spiker: ['Health', 'Damage', 'Spike Throw', 'Reload', 'Move Speed', 'Spike Health'],
+  spiker: UPGRADE_NAMES,
   flame: ['Health', 'Damage', 'Flame Range', 'Charge Rate', 'Move Speed', 'Total Heat'],
   freezer: ['Health', 'Damage', 'Freeze Range', 'Charge Rate', 'Move Speed', 'Total Cold'],
 };
@@ -67,7 +67,7 @@ export const RAIL = {
 
 // Spikes (Spiker tanks): pointed spikes that are fired out FAST, spin, brake hard and then stay until you hit your limit (the oldest one goes first).
 // All spikes use one fixed slide distance; DRAG controls how quickly they slow down, not how far they travel.
-export const SPIKE = { LIMIT: 50, DRAG: 4.2, REACH: 8, SPIN: 40, SIZE: .72, MEGA_SIZE: 1.4 };
+export const SPIKE = { LIMIT: 50, DRAG: 4.2, REACH: 8, DAMAGE_MULT: .5, SPIN: 40, SIZE: .72, MEGA_SIZE: 1.4 };
 
 // Flame / Freezer heat bar (see recalc): a full bar is HEAT.SECONDS of nonstop fire, and Total Heat upgrades add PER_TOTAL seconds each.
 export const HEAT = {
@@ -463,7 +463,7 @@ export class Tank {
     // Upgrading Bullet Health therefore multiplies damage; the Damage stat and levels only scale it gently.
     const bhFactor = (6 + 3 * (c.heat ? 0 : u.bhealth) + .05 * (lv - 1)) / 6;      // (heat tanks spend that stat on Total Heat instead)
     this.bh = 6 * c.pen * bhFactor;
-    this.dmgPerBh = (5 + .8 * u.damage) * (1 + .002 * (lv - 1)) * c.dmg / (6 * c.pen);
+    this.dmgPerBh = (5 + .8 * u.damage) * (1 + .002 * (lv - 1)) * c.dmg / (6 * c.pen) * (c.spike ? SPIKE.DAMAGE_MULT : 1);
     this.bspeed = (24 + 3 * u.bspeed) * c.bspeed;
     this.reload = Math.max(.045, .55 * Math.pow(.88, u.reload) * c.reload);
     this.speed = Math.max(8, 13.5 + .9 * u.move) * c.speed;       // levels do NOT slow you down
