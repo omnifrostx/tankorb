@@ -94,9 +94,9 @@ export function buildTree(mk, H) {
     ['spiker', 'Spiker', 30, ['basic'], 'sk', [[0, 0]], {}],
     ['doubleSpiker', 'Double Spiker', 42, ['spiker'], 'sk', ALT.barrels, { alt: true }],
     ['triSpiker', 'Tri-Spiker', 42, ['spiker'], 'sk', fan(3, 40), {}],
-    ['allspiker', 'Allspiker', 60, ['triSpiker'], 'sk', ring(4), {}],
+    ['allspiker', 'Allspiker', 60, ['triSpiker'], 'sk', fan(4, 105), {}],
     ['megaSpiker', 'Mega Spiker', 60, ['doubleSpiker'], 'sk', [[0, 0]], {}],
-    ['ultraspiker', 'Ultraspiker', 200, ['allspiker'], 'sk', ring(16), {}],
+    ['ultraspiker', 'Ultraspiker', 200, ['allspiker'], 'sk', fan(8, 150), {}],
 
     // ------------------------------------------------------------------ Railgun
     ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],

@@ -564,12 +564,9 @@ function buildTankView(t) {
   const { body, cap } = t.style;
   const B = (k) => L.hsv(body[0], body[1], body[2] * k);
   const C = (k) => L.hsv(cap[0], cap[1], cap[2] * k);
-  addCyl(g, 1.175, .35, 32, B(.5));          // dark underlay = outline
-  addCyl(g, .925, .6, 32, B(1));             // body disc
-  for (let i = 0; i < 14; i++) {             // scalloped rim
-    const a = (i / 14) * Math.PI * 2;
-    addCyl(g, .31, .55, 10, B(.9), Math.cos(a) * .92, 0, Math.sin(a) * .92);
-  }
+  addCyl(g, 1.12, .34, 40, B(.42));          // clean dark hull outline
+  addCyl(g, .99, .58, 40, B(1));             // smooth coloured tank body
+  addCyl(g, 1.015, .12, 40, B(.72), 0, .28, 0); // subtle raised armour lip
   addCyl(g, .69, .7, 28, C(.6));             // cap collar
   addCyl(g, .6, .85, 28, C(1));              // raised centre cap
   const pivot = new THREE.Group();           // barrels rotate with this
@@ -594,14 +591,17 @@ function buildBarrels(v, t) {
     const tipGeo = geo(`t${ww}|${ln}`, () => new THREE.CylinderGeometry(ww * .64, ww * .64, .3, 12).rotateX(Math.PI / 2).translate(0, 0, .35 + ln - .15));
     const arm = new THREE.Group();
     arm.rotation.y = ang * Math.PI / 180;
-    if (c.spike) {                              // spike launcher: tapered port + the next spike sticking out of the muzzle
-      const portGeo = geo(`sp${ww}|${ln}`, () => new THREE.CylinderGeometry(ww * .78, ww * .46, ln * .8, 10).rotateX(Math.PI / 2).translate(0, 0, .35 + ln * .4));
-      const loadGeo = geo(`sl${ww}`, () => new THREE.ConeGeometry(ww * .62, ww * 2.1, 3, 1).rotateX(Math.PI / 2).translate(0, 0, ww * 1.05));
-      const port = new THREE.Mesh(portGeo, mat(L.hsv(0, 0, .17)));
-      const load = new THREE.Mesh(loadGeo, spikeMat(.8));
-      port.position.x = load.position.x = off;
-      load.position.z = .35 + ln * .62;
-      arm.add(port, load);
+    if (c.spike) {                              // square, tank-game-style spike launcher
+      const barrelGeo = geo(`spikerBox|${ww}|${ln}`, () => new THREE.BoxGeometry(ww * 1.18, ww * 1.05, ln));
+      const muzzleGeo = geo(`spikerMuzzle|${ww}`, () => new THREE.BoxGeometry(ww * 1.42, ww * 1.28, .24));
+      const insetGeo = geo(`spikerInset|${ww}`, () => new THREE.BoxGeometry(ww * .72, ww * .68, .035));
+      const barrel = new THREE.Mesh(barrelGeo, mat(L.hsv(0, 0, .2)));
+      const muzzle = new THREE.Mesh(muzzleGeo, mat(L.hsv(0, 0, .38)));
+      const inset = new THREE.Mesh(insetGeo, spikeMat(.82));
+      barrel.position.set(off, 0, .35 + ln / 2);
+      muzzle.position.set(off, 0, .35 + ln - .08);
+      inset.position.set(off, 0, .35 + ln + .045);
+      arm.add(barrel, muzzle, inset);
       v.pivot.add(arm);
       continue;
     }
@@ -628,10 +628,10 @@ function buildBarrels(v, t) {
       v.orbs.push(orb); v.lasers.push(laser);
     }
   }
-  // body spikes: sharp pyramids pointing straight out of the rim (longer and brighter on Spiker tanks)
-  const sl = c.spike ? 1.5 : 1;
-  const spikeGeo = geo('bodySpike' + sl, () => new THREE.ConeGeometry(c.spike ? .34 : .3, sl, 4, 1).rotateX(Math.PI / 2).translate(0, 0, sl / 2));
-  for (let i = 0; i < c.spikes; i++) {
+  // Body spikes belong to dedicated rammer tanks only. Spiker tanks use their square launchers, not spikes around the hull.
+  const sl = 1;
+  const spikeGeo = geo('bodySpike' + sl, () => new THREE.ConeGeometry(.3, sl, 4, 1).rotateX(Math.PI / 2).translate(0, 0, sl / 2));
+  for (let i = 0; !c.spike && i < c.spikes; i++) {
     const arm = new THREE.Group();
     arm.rotation.y = (i / c.spikes) * Math.PI * 2;
     const spike = new THREE.Mesh(spikeGeo, spikeMat(c.spike ? .62 : .42));
@@ -1342,7 +1342,7 @@ function drawTankIcon(cv, key) {
   const cap = (k) => hexCss(L.hsv(st.cap[0], st.cap[1], st.cap[2] * k));
   const disc = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
   ctx.clearRect(0, 0, W, W);
-  for (let i = 0; i < c.spikes; i++) {                                // rammer spikes
+  for (let i = 0; !c.spike && i < c.spikes; i++) {                       // rammer spikes only
     ctx.save(); ctx.translate(cx, cy); ctx.rotate((i / c.spikes) * Math.PI * 2); ctx.translate(0, -1.3 * S); ctx.rotate(Math.PI / 4);
     const sl = (c.spike ? 1.5 : 1) * S, sw = (c.spike ? .34 : .3) * S;       // a pointed spike: base on the rim, tip pointing out
     ctx.rotate(-Math.PI / 4); ctx.fillStyle = c.spike ? '#9a9aa8' : '#6a6a76';
@@ -1353,19 +1353,19 @@ function drawTankIcon(cv, key) {
     const off = bd[0], ang = bd[1];
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang * Math.PI / 180);
     const w = c.bw * (bd[3] || 1) * S, l = c.bl * S, y0 = -(.35 * S + l);
-    if (c.spike) {                                                    // tapered launcher with a spike poking out
-      const x = off * S, yb = -.35 * S, yt = y0 + l * .2;
-      ctx.fillStyle = '#2b2b33'; ctx.beginPath(); ctx.moveTo(x - w * .39, yb); ctx.lineTo(x + w * .39, yb); ctx.lineTo(x + w * .23, yt); ctx.lineTo(x - w * .23, yt); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#c9c9d6'; ctx.beginPath(); ctx.moveTo(x - w * .31, yt + .1 * S); ctx.lineTo(x + w * .31, yt + .1 * S); ctx.lineTo(x, yt - w * 1.05); ctx.closePath(); ctx.fill();
+    if (c.spike) {                                                    // square spike-launcher icon
+      ctx.fillStyle = '#292b32'; ctx.fillRect(off * S - w * .59, y0, w * 1.18, l);
+      ctx.fillStyle = '#626875'; ctx.fillRect(off * S - w * .71, y0 - .12 * S, w * 1.42, .3 * S);
+      ctx.fillStyle = '#c9cdd8'; ctx.fillRect(off * S - w * .36, y0 - .17 * S, w * .72, .07 * S);
     } else {
       ctx.fillStyle = '#2b2b33'; ctx.fillRect(off * S - w / 2, y0, w, l);
       ctx.fillStyle = '#6b6b78'; ctx.fillRect(off * S - w * .64, y0, w * 1.28, .3 * S);
     }
     ctx.restore();
   }
-  disc(cx, cy, 1.175 * S, body(.5));
-  disc(cx, cy, .925 * S, body(1));
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; disc(cx + Math.cos(a) * .92 * S, cy + Math.sin(a) * .92 * S, .31 * S, body(.9)); }
+  disc(cx, cy, 1.12 * S, body(.42));
+  disc(cx, cy, .99 * S, body(1));
+  disc(cx, cy, 1.015 * S, body(.72));
   disc(cx, cy, .69 * S, cap(.6));
   disc(cx, cy, .6 * S, cap(1));
 }
