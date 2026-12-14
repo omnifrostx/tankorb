@@ -64,7 +64,7 @@ export const TANK_CONFIG = {
   triSpiker: { reload: 1, dmg: 7.632, bspeed: 1, bsize: 1.25, pen: 4, life: 1, spread: 0.05, pellets: 1, recoil: 0.1, hp: 2.2, speed: 1.1, size: 1.016, body: 3, bw: 0.6, bl: 1.3, spikes: 7, toss: 7.5, spikeMax: 50 },   // Tri-Spiker, level 42
   allspiker: { reload: 1, dmg: 8.249, bspeed: 1, bsize: 1.25, pen: 4, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 3, speed: 1.1, size: 1.024, body: 4, bw: 0.6, bl: 1.3, spikes: 8, toss: 8.5, spikeMax: 50 },   // Allspiker, level 60
   megaSpiker: { reload: 1.3, dmg: 13.404, bspeed: 1, bsize: 2, pen: 6, life: 1, spread: 0.04, pellets: 1, recoil: 0.1, hp: 3.6, speed: 1.1, size: 1, body: 5, bw: 0.9, bl: 1.3, spikes: 10, toss: 9, spikeMax: 50 },   // Mega Spiker, level 60
-  ultraspiker: { reload: 1.2, dmg: 9.108, bspeed: 1, bsize: 1.4, pen: 3.5, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 3.4, speed: 1.1, size: 1.4, body: 5, bw: 0.6, bl: 1.3, spikes: 12, toss: 11, spikeMax: 80 },   // Ultraspiker, level 200
+  ultraspiker: { reload: 0.7, dmg: 5.108, bspeed: 1.4, bsize: 1.4, pen: 2, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 3.4, speed: 0.8, size: 1.4, body: 5, bw: 0.6, bl: 1.3, spikes: 12, toss: 11, spikeMax: 80 },   // Ultraspiker, level 200
 
   // ---- tanks that are NOT in the game right now (they sit on the SHELF in tree.js). Their numbers wait here, ready for when you move them back. ----
   seeker: { reload: 0.8, dmg: 1.375, bspeed: 1.5, bsize: 0.9, pen: 1.08, life: 2.8, spread: 0.01, pellets: 1, recoil: 0.25, hp: 1.5, speed: 1, size: 1, body: 1, bw: 0.55, bl: 1.6 },   // Seeker, level 30
