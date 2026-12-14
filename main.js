@@ -8,6 +8,8 @@ import * as Net from './net.js';
 import { serverUrl, SERVER_URL } from './server-config.js';
 
 const { CFG, CLASSES, G, tanks, bullets, loaded, player, UPGRADES, UPGRADE_NAMES, MAX_UPG, ABS_MAX_UPG } = L;
+const TESTING_MODE = new URLSearchParams(location.search).get('mode') === 'testing';
+const hasPanelAccess = () => TESTING_MODE || Acc.can('panel');
 
 // ---- shards: ONE wallet (shards + unlocked stat caps) used by Bot Server and FFA Online ----
 // Guests: kept in this browser. Signed-in players: kept in their account (and cached here), so it follows them to any device.
@@ -1031,7 +1033,7 @@ function doUpgrade(k) {
 
 let connecting = false, awaitSpawn = false, awaitT = 0;
 function startGame(name, mode) {
-  if (mode === 'online') return void startOnline(name);
+  if (mode === 'online' && !TESTING_MODE) return void startOnline(name);
   syncWalletOwner();
   L.spawnPlayer(name);
   syncIdentity();
@@ -1226,9 +1228,9 @@ $('resetBtn').addEventListener('click', () => {
 // Admin panel (staff accounts only)
 // ---------------------------------------------------------------------------
 // every click / change / key inside the panel is dropped unless the signed-in account may use it
-for (const t of ['click', 'change', 'keydown']) $('adminBox').addEventListener(t, (e) => { if (!Acc.can('panel')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+for (const t of ['click', 'change', 'keydown']) $('adminBox').addEventListener(t, (e) => { if (!hasPanelAccess()) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 function setAdminOpen(open) {
-  adminOpen = !!open && Acc.can('panel');
+  adminOpen = !!open && hasPanelAccess();
   $('adminBox').classList.toggle('hidden', !adminOpen);
 }
 const toolAdmin = $('toolAdmin');
@@ -1239,12 +1241,13 @@ function syncIdentity() { if (!Net.state.online) player.verified = !!(Acc.state.
 let lastStorm = false;
 Acc.onChange(() => {
   syncWalletOwner();
-  const panel = Acc.can('panel'), storm = Acc.can('storm');
+  const panel = hasPanelAccess(), storm = Acc.can('storm');
   const god = Acc.can('god');                                 // god mode is owner-only
   if (!Net.state.online) {                                    // offline these flags are ours; online the server decides them
     player.staffTanks = storm;
     player.bypassCap = Acc.can('uncapped') ? 9999 : 100;      // admins can go to 100 points per stat, the owner has no limit
-    if (!god) player.god = false;
+    if (!god && !TESTING_MODE) player.god = false;
+    if (TESTING_MODE) { player.god = true; player.bypass = true; player.bypassCap = 100; }
   }
   $('admGodRow').classList.toggle('hidden', !god);
   $('admBypassTxt').textContent = Acc.can('uncapped') ? 'Bypass the per-stat limit' : 'Bypass the per-stat limit (up to 100)';
@@ -1259,6 +1262,11 @@ Acc.onChange(() => {
   if (storm !== lastStorm) { lastStorm = storm; cache.delete('evoKey'); }
   syncIdentity();
 });
+if (TESTING_MODE) {
+  player.god = true; player.bypass = true; player.bypassCap = 100;
+  document.body.classList.add('staff');
+  setAdminOpen(true);
+}
 const admSel = $('admBotClass');
 {
   const o = document.createElement('option');
@@ -1438,7 +1446,7 @@ function drawTankIcon(cv, key) {
 // ---------------------------------------------------------------------------
 const idxHist = [];
 let idxKey = 'basic';
-const idxVisible = (k) => !!CLASSES[k] && (!CLASSES[k].admin || Acc.can('panel'));        // staff-only tanks stay hidden from everyone else
+const idxVisible = (k) => !!CLASSES[k] && (!CLASSES[k].admin || hasPanelAccess());        // staff-only tanks stay hidden from everyone else
 const idxFrom = (k) => (CLASSES[k].from || []).filter(idxVisible);
 const idxInto = (k) => CLASSES[k].nxt.filter(idxVisible);
 function idxSpecial(c) {

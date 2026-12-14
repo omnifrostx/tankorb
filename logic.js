@@ -1,6 +1,8 @@
 // logic.js - the whole game simulation. No rendering in here, so it can be tested without a browser.
 // Coordinates: x/z is the ground plane, y is up. A tank "aim" angle `a` points along (sin a, cos a).
 
+const TESTING_MODE = new URLSearchParams(globalThis.location?.search || '').get('mode') === 'testing';
+
 export const CFG = {
   ARENA: 500,          // half-size of the square map (map is 1000 x 1000)
   CELL: 30,            // chunk-grid cell size
@@ -722,6 +724,7 @@ export function clientTick(dt) { G.t += dt; G.popups = G.popups.filter((p) => p.
 
 export function initWorld() {
   genWalls();
+  if (TESTING_MODE) return; // Testing arena starts empty; add only the bots being compared.
   for (let i = 0; i < CFG.NUM_BOTS; i++) {
     if (i < 3) { const a = rand(0, 6.28), d = rand(50, 90), p = freePos(Math.cos(a) * d, Math.sin(a) * d, 6, 6, 6); spawnBot(p.x, p.z); }
     else spawnBot();
@@ -833,7 +836,7 @@ function botThink(b, dt, out) {
     b.think = rand(.25, .6);
     cand.length = 0;
     for (const o of tanks) {
-      if (o === b) continue;
+      if (o === b || (TESTING_MODE && o.isPlayer)) continue;
       const d = Math.hypot(o.px - b.px, o.pz - b.pz) * .75;       // slightly prefer fights
       if (d < 45) cand.push({ o, d });
     }

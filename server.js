@@ -410,7 +410,9 @@ const server = http.createServer((req, res) => {
     return void res.end(JSON.stringify({ ok: true, players: players.size, tanks: L.tanks.length, tick }));
   }
   let rel = decodeURIComponent(url.pathname);
-  if (rel.endsWith('/')) rel += 'index.html';
+  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+  if (rel === '/' && host === 'tankorb-testing.duckdns.org') rel = '/testing.html';
+  else if (rel.endsWith('/')) rel += 'index.html';
   const file = path.join(ROOT, path.normalize(rel).replace(/^([/\\])+/, ''));
   const ext = path.extname(file).toLowerCase();
   if (!file.startsWith(ROOT) || !MIME[ext] || HIDDEN.has(path.basename(file)) || path.basename(file).startsWith('.')) { res.writeHead(404); return void res.end('Not found'); }

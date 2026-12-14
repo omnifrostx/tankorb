@@ -265,7 +265,13 @@ export function tick(dt, inp) {
     const b = bullets[i];
     const brt = b.own ? rtOwn : rt;
     if (b.endAt && brt >= b.endAt) { bmap.delete(b.id); bstatic.delete(b.id); continue; }
-    if (b.track.sample(brt, tmp, b.own ? 260 : 120)) { b.x = tmp.x; b.z = tmp.z; }
+    // Spikes brake sharply every server tick. Linear snapshot extrapolation
+    // ignores that drag and can fling their visuals far beyond the real server
+    // position (especially for the owning client, which normally extrapolates 260ms).
+    // Interpolate spikes only; hold their last authoritative position until the
+    // next snapshot instead of guessing their velocity.
+    const extrapolationCap = b.fx === 3 ? 0 : (b.own ? 260 : 120);
+    if (b.track.sample(brt, tmp, extrapolationCap)) { b.x = tmp.x; b.z = tmp.z; }
     bullets[w++] = b;
   }
   bullets.length = w;
