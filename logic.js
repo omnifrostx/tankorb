@@ -66,8 +66,8 @@ export const RAIL = {
 };
 
 // Spikes (Spiker tanks): pointed spikes that are fired out FAST, spin, brake hard and then stay until you hit your limit (the oldest one goes first).
-// Launch speed = toss distance x DRAG, so a bigger DRAG means a harder, snappier launch that stops sooner (about 1 second).
-export const SPIKE = { LIMIT: 50, DRAG: 4.2, TOSS_PER: .6, SPIN: 40, MIN_REACH: .3, SIZE: .72, MEGA_SIZE: 1.4 };   // toss distance = class toss + TOSS_PER x Bullet Speed levels; SPIN = rad/s a fresh spike spins at (it fades with the drag)
+// All spikes use one fixed slide distance; DRAG controls how quickly they slow down, not how far they travel.
+export const SPIKE = { LIMIT: 50, DRAG: 4.2, REACH: 8, SPIN: 40, SIZE: .72, MEGA_SIZE: 1.4 };
 
 // Flame / Freezer heat bar (see recalc): a full bar is HEAT.SECONDS of nonstop fire, and Total Heat upgrades add PER_TOTAL seconds each.
 export const HEAT = {
@@ -598,12 +598,12 @@ export class Tank {
       const mx = this.px + sb * len + cb * off * sf, mz = this.pz + cb * len - sb * off * sf;
       for (let n = 0; n < c.pellets; n++) {
         if (bullets.length >= CFG.MAX_BULLETS) break;
-        // Spikes all travel the same maximum distance; don't randomise their reach.
-        const reach = 1;
+        // Every spike uses the same fixed travel distance, regardless of tank or Bullet Speed upgrades.
+        const reach = SPIKE.REACH;
         // One size value per spike variant drives both its rendered size and collision radius.
         const spikeScale = c.spike ? (c.spikeVariant === 'mega' ? SPIKE.MEGA_SIZE : SPIKE.SIZE) * sf : size;
         const bsz = c.spike ? spikeScale : size;
-        let a, sp = c.spike ? (c.toss + SPIKE.TOSS_PER * statEff(this.upg.bspeed)) * SPIKE.DRAG * reach : this.bspeed;
+        let a, sp = c.spike ? reach * SPIKE.DRAG : this.bspeed;
         if (c.pellets > 1) {                       // shotgun: an even fan centred on the barrel, only a hair of jitter
           a = base + (n / (c.pellets - 1) * 2 - 1) * c.spread + rand(-.015, .015);
           if (!c.spike) sp *= rand(.95, 1.05);

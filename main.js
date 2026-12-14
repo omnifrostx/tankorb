@@ -608,8 +608,20 @@ function buildTankView(t) {
   shield.add(shieldShell, shieldRing);
   shield.visible = false;
   g.add(shield);
+
+  // Billboard countdown above the tank while its spawn protection is active.
+  const shieldCanvas = document.createElement('canvas');
+  shieldCanvas.width = 256; shieldCanvas.height = 80;
+  const shieldCtx = shieldCanvas.getContext('2d');
+  const shieldTexture = new THREE.CanvasTexture(shieldCanvas);
+  shieldTexture.colorSpace = THREE.SRGBColorSpace;
+  const shieldLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: shieldTexture, transparent: true, depthWrite: false }));
+  shieldLabel.scale.set(2.5, .78, 1);
+  shieldLabel.position.set(0, 2.55, 0);
+  shieldLabel.visible = false;
+  g.add(shieldLabel);
   scene.add(g);
-  return { g, pivot, spikes, shield, shieldMat, shieldRing, ver: -1, spin: 0 };
+  return { g, pivot, spikes, shield, shieldMat, shieldRing, shieldLabel, shieldCtx, shieldTexture, shieldSecond: -1, ver: -1, spin: 0 };
 }
 
 function buildBarrels(v, t) {
@@ -691,13 +703,29 @@ function syncTanks(dt) {
     v.g.position.set(t.px, 0, t.pz);
     v.g.scale.setScalar(t.sizeF);
     v.pivot.rotation.y = t.aim;
-    const protectedNow = t.shieldUntil > G.t;
+    const shieldRemaining = Math.max(0, t.shieldUntil - G.t);
+    const protectedNow = shieldRemaining > 0;
     v.shield.visible = protectedNow;
+    v.shieldLabel.visible = protectedNow;
     if (protectedNow) {
       const pulse = .5 + .5 * Math.sin(performance.now() * .006);
       v.shieldMat.opacity = .13 + pulse * .12;
       v.shieldRing.material.opacity = .5 + pulse * .35;
       v.shieldRing.scale.setScalar(1 + pulse * .035);
+      const seconds = Math.ceil(shieldRemaining);
+      if (seconds !== v.shieldSecond) {
+        v.shieldSecond = seconds;
+        const ctx = v.shieldCtx;
+        ctx.clearRect(0, 0, 256, 80);
+        ctx.fillStyle = 'rgba(5, 42, 76, 0.82)';
+        ctx.beginPath(); ctx.roundRect(8, 8, 240, 64, 18); ctx.fill();
+        ctx.strokeStyle = '#65d5ff'; ctx.lineWidth = 5; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 40px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`SHIELD ${seconds}s`, 128, 41);
+        v.shieldTexture.needsUpdate = true;
+      }
+    } else {
+      v.shieldSecond = -1;
     }
     if (v.orbs && v.orbs.length) {
       const wd = t.wind || 0, ready = !!t.railReady;       // the orb swells while you charge up (hold fire); the lasers show while a shot is ready or charging
