@@ -564,9 +564,12 @@ function buildTankView(t) {
   const { body, cap } = t.style;
   const B = (k) => L.hsv(body[0], body[1], body[2] * k);
   const C = (k) => L.hsv(cap[0], cap[1], cap[2] * k);
-  addCyl(g, 1.12, .34, 40, B(.42));          // clean dark hull outline
-  addCyl(g, .99, .58, 40, B(1));             // smooth coloured tank body
-  addCyl(g, 1.015, .12, 40, B(.72), 0, .28, 0); // subtle raised armour lip
+  addCyl(g, 1.175, .35, 32, B(.5));          // dark underlay = outline
+  addCyl(g, .925, .6, 32, B(1));             // body disc
+  for (let i = 0; i < 14; i++) {             // scalloped rim
+    const a = (i / 14) * Math.PI * 2;
+    addCyl(g, .31, .55, 10, B(.9), Math.cos(a) * .92, 0, Math.sin(a) * .92);
+  }
   addCyl(g, .69, .7, 28, C(.6));             // cap collar
   addCyl(g, .6, .85, 28, C(1));              // raised centre cap
   const pivot = new THREE.Group();           // barrels rotate with this
@@ -591,17 +594,22 @@ function buildBarrels(v, t) {
     const tipGeo = geo(`t${ww}|${ln}`, () => new THREE.CylinderGeometry(ww * .64, ww * .64, .3, 12).rotateX(Math.PI / 2).translate(0, 0, .35 + ln - .15));
     const arm = new THREE.Group();
     arm.rotation.y = ang * Math.PI / 180;
-    if (c.spike) {                              // square, tank-game-style spike launcher
-      const barrelGeo = geo(`spikerBox|${ww}|${ln}`, () => new THREE.BoxGeometry(ww * 1.18, ww * 1.05, ln));
-      const muzzleGeo = geo(`spikerMuzzle|${ww}`, () => new THREE.BoxGeometry(ww * 1.42, ww * 1.28, .24));
-      const insetGeo = geo(`spikerInset|${ww}`, () => new THREE.BoxGeometry(ww * .72, ww * .68, .035));
-      const barrel = new THREE.Mesh(barrelGeo, mat(L.hsv(0, 0, .2)));
-      const muzzle = new THREE.Mesh(muzzleGeo, mat(L.hsv(0, 0, .38)));
-      const inset = new THREE.Mesh(insetGeo, spikeMat(.82));
-      barrel.position.set(off, 0, .35 + ln / 2);
-      muzzle.position.set(off, 0, .35 + ln - .08);
-      inset.position.set(off, 0, .35 + ln + .045);
-      arm.add(barrel, muzzle, inset);
+    if (c.spike) {                              // square, block-built spike cannon (Roblox Tank Game style)
+      const dark = mat(L.hsv(0, 0, .16));
+      const edge = mat(L.hsv(0, 0, .34));
+      const cannonGeo = geo(`spikerBox${ww}|${ln}`, () => new THREE.BoxGeometry(ww, ww * .82, ln));
+      const muzzleGeo = geo(`spikerMuzzle${ww}`, () => new THREE.BoxGeometry(ww * 1.12, ww * .94, .18));
+      const openingGeo = geo(`spikerOpening${ww}`, () => new THREE.BoxGeometry(ww * .62, ww * .54, .035));
+      const loadGeo = geo(`sl${ww}`, () => new THREE.ConeGeometry(ww * .42, ww * 1.25, 3, 1).rotateX(Math.PI / 2));
+      const cannon = new THREE.Mesh(cannonGeo, dark);
+      const muzzle = new THREE.Mesh(muzzleGeo, edge);
+      const opening = new THREE.Mesh(openingGeo, dark);
+      const load = new THREE.Mesh(loadGeo, spikeMat(.82));
+      cannon.position.set(off, 0, .35 + ln / 2);
+      muzzle.position.set(off, 0, .35 + ln - .04);
+      opening.position.set(off, 0, .35 + ln + .055);
+      load.position.set(off, 0, .35 + ln + ww * .52);
+      arm.add(cannon, muzzle, opening, load);
       v.pivot.add(arm);
       continue;
     }
@@ -628,22 +636,18 @@ function buildBarrels(v, t) {
       v.orbs.push(orb); v.lasers.push(laser);
     }
   }
-  // Body spikes belong to dedicated rammer tanks only. Spiker tanks use their square launchers, not spikes around the hull.
-  const sl = 1;
-  const spikeGeo = geo('bodySpike' + sl, () => new THREE.ConeGeometry(.3, sl, 4, 1).rotateX(Math.PI / 2).translate(0, 0, sl / 2));
-  for (let i = 0; !c.spike && i < c.spikes; i++) {
-    const arm = new THREE.Group();
-    arm.rotation.y = (i / c.spikes) * Math.PI * 2;
-    const spike = new THREE.Mesh(spikeGeo, spikeMat(c.spike ? .62 : .42));
-    spike.position.z = .95;
-    spike.rotation.z = Math.PI / 4;
-    arm.add(spike);
-    v.spikes.add(arm);
-  }
-  if (t.cls === 'ultraspiker') {                 // no armour: a glowing core sits open on top, the spikes only float around it
-    const core = new THREE.Mesh(geo('usCore', () => new THREE.CylinderGeometry(.42, .42, .12, 20)), new THREE.MeshBasicMaterial({ color: 0xff4a3a }));
-    core.position.y = .36;
-    v.pivot.add(core);
+  // Only true melee/rammer tanks get body spikes. Spiker-family tanks use their actual launchers,
+  // never decorative spikes scattered around the hull.
+  if (c.barrels.length === 0 && c.spikes > 0) {
+    const spikeGeo = geo('bodySpikeRammer', () => new THREE.ConeGeometry(.3, 1, 4, 1).rotateX(Math.PI / 2).translate(0, 0, .5));
+    for (let i = 0; i < c.spikes; i++) {
+      const arm = new THREE.Group();
+      arm.rotation.y = (i / c.spikes) * Math.PI * 2;
+      const spike = new THREE.Mesh(spikeGeo, spikeMat(.42));
+      spike.position.z = .95;
+      arm.add(spike);
+      v.spikes.add(arm);
+    }
   }
 }
 
@@ -1342,30 +1346,30 @@ function drawTankIcon(cv, key) {
   const cap = (k) => hexCss(L.hsv(st.cap[0], st.cap[1], st.cap[2] * k));
   const disc = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
   ctx.clearRect(0, 0, W, W);
-  for (let i = 0; !c.spike && i < c.spikes; i++) {                       // rammer spikes only
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate((i / c.spikes) * Math.PI * 2); ctx.translate(0, -1.3 * S); ctx.rotate(Math.PI / 4);
-    const sl = (c.spike ? 1.5 : 1) * S, sw = (c.spike ? .34 : .3) * S;       // a pointed spike: base on the rim, tip pointing out
-    ctx.rotate(-Math.PI / 4); ctx.fillStyle = c.spike ? '#9a9aa8' : '#6a6a76';
-    ctx.beginPath(); ctx.moveTo(-sw * 1.3, .25 * S); ctx.lineTo(sw * 1.3, .25 * S); ctx.lineTo(0, -sl * .75); ctx.closePath(); ctx.fill();
+  if (c.barrels.length === 0) for (let i = 0; i < c.spikes; i++) {      // body spikes belong to rammer tanks only
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate((i / c.spikes) * Math.PI * 2); ctx.translate(0, -1.3 * S);
+    ctx.fillStyle = '#6a6a76'; ctx.beginPath(); ctx.moveTo(-.3 * S, .2 * S); ctx.lineTo(.3 * S, .2 * S); ctx.lineTo(0, -S); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
   for (const bd of c.barrels) {                                       // barrels point up
     const off = bd[0], ang = bd[1];
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang * Math.PI / 180);
     const w = c.bw * (bd[3] || 1) * S, l = c.bl * S, y0 = -(.35 * S + l);
-    if (c.spike) {                                                    // square spike-launcher icon
-      ctx.fillStyle = '#292b32'; ctx.fillRect(off * S - w * .59, y0, w * 1.18, l);
-      ctx.fillStyle = '#626875'; ctx.fillRect(off * S - w * .71, y0 - .12 * S, w * 1.42, .3 * S);
-      ctx.fillStyle = '#c9cdd8'; ctx.fillRect(off * S - w * .36, y0 - .17 * S, w * .72, .07 * S);
+    if (c.spike) {                                                    // square cannon with triangular spike loaded at the muzzle
+      const x = off * S, bw = w * 1.12, bh = w * .94;
+      ctx.fillStyle = '#292932'; ctx.fillRect(x - bw / 2, y0, bw, l);
+      ctx.fillStyle = '#626270'; ctx.fillRect(x - bw * .56, y0 - .08 * S, bw * 1.12, .2 * S);
+      ctx.fillStyle = '#17171d'; ctx.fillRect(x - bw * .29, y0 - .13 * S, bw * .58, .09 * S);
+      ctx.fillStyle = '#c9c9d6'; ctx.beginPath(); ctx.moveTo(x - bw * .25, y0 - .1 * S); ctx.lineTo(x + bw * .25, y0 - .1 * S); ctx.lineTo(x, y0 - bh * .8); ctx.closePath(); ctx.fill();
     } else {
       ctx.fillStyle = '#2b2b33'; ctx.fillRect(off * S - w / 2, y0, w, l);
       ctx.fillStyle = '#6b6b78'; ctx.fillRect(off * S - w * .64, y0, w * 1.28, .3 * S);
     }
     ctx.restore();
   }
-  disc(cx, cy, 1.12 * S, body(.42));
-  disc(cx, cy, .99 * S, body(1));
-  disc(cx, cy, 1.015 * S, body(.72));
+  disc(cx, cy, 1.175 * S, body(.5));
+  disc(cx, cy, .925 * S, body(1));
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; disc(cx + Math.cos(a) * .92 * S, cy + Math.sin(a) * .92 * S, .31 * S, body(.9)); }
   disc(cx, cy, .69 * S, cap(.6));
   disc(cx, cy, .6 * S, cap(1));
 }
