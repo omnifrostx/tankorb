@@ -308,12 +308,12 @@ function updateBreath(dt) {
 }
 
 // Spiker projectiles use the exact same triangular-prism shape as the arena's
-// XP triangles (the red 3-sided food shapes), just scaled up for a projectile.
-// Keep a darker, slightly larger rim so they read like the in-game XP shapes.
+// XP triangles' 3-sided prism shape, enlarged for a projectile and kept blue.
+// Keep a darker, slightly larger blue rim so they read clearly in-game.
 const spikeBodyGeometry = new THREE.CylinderGeometry(.5, .5, 1.1, 3).translate(0, .55, 0);
 const spikeRimGeometry = new THREE.CylinderGeometry(.5, .5, .9, 3).translate(0, .45, 0);
-const spikeBodyColor = L.hsv(355, .65, .95);
-const spikeRimColor = L.hsv(355, .65, .95 * .6);
+const spikeBodyColor = L.hsv(210, .75, .95); // keep Spiker projectiles blue
+const spikeRimColor = L.hsv(210, .75, .95 * .6);
 const spikeMesh = new THREE.InstancedMesh(
   spikeBodyGeometry,
   new THREE.MeshLambertMaterial({ color: spikeBodyColor, flatShading: true }),
