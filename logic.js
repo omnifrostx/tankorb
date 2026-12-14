@@ -601,7 +601,8 @@ export class Tank {
         // a spike slides out and stops. Each one lands at a random share (SPIKE.MIN_REACH..1) of the max throw, so spikes fill rings all the way out,
         // and the further a spike lands the bigger it is (small near the tank, big at the edge)
         const reach = c.spike ? rand(SPIKE.MIN_REACH, 1) : 1;
-        const bsz = c.spike ? size * (SPIKE.SIZE_NEAR + (SPIKE.SIZE_FAR - SPIKE.SIZE_NEAR) * reach) : size;
+        // Make the chunky triangular-chip spikes larger in both their visuals and collision radius.
+        const bsz = c.spike ? size * 1.25 * (SPIKE.SIZE_NEAR + (SPIKE.SIZE_FAR - SPIKE.SIZE_NEAR) * reach) : size;
         let a, sp = c.spike ? (c.toss + SPIKE.TOSS_PER * statEff(this.upg.bspeed)) * SPIKE.DRAG * reach : this.bspeed;
         if (c.pellets > 1) {                       // shotgun: an even fan centred on the barrel, only a hair of jitter
           a = base + (n / (c.pellets - 1) * 2 - 1) * c.spread + rand(-.015, .015);

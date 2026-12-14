@@ -307,12 +307,28 @@ function updateBreath(dt) {
   for (const m of [flameMesh, iceMesh]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
 
-// Spikes: sharp 3-sided pyramids (a triangle from above, a real point from the side). They spin while they shoot out, then stand where they stopped.
-const spikeMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(.5, 1.5, 3, 1).translate(0, .75, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), CFG.MAX_BULLETS);
-spikeMesh.frustumCulled = false;
-spikeMesh.count = 0;
-spikeMesh.setColorAt(0, new THREE.Color(0xffffff));
-scene.add(spikeMesh);
+// Spiker projectiles use the exact same triangular-prism shape as the arena's
+// XP triangles (the red 3-sided food shapes), just scaled up for a projectile.
+// Keep a darker, slightly larger rim so they read like the in-game XP shapes.
+const spikeBodyGeometry = new THREE.CylinderGeometry(.5, .5, 1.1, 3).translate(0, .55, 0);
+const spikeRimGeometry = new THREE.CylinderGeometry(.5, .5, .9, 3).translate(0, .45, 0);
+const spikeBodyColor = L.hsv(355, .65, .95);
+const spikeRimColor = L.hsv(355, .65, .95 * .6);
+const spikeMesh = new THREE.InstancedMesh(
+  spikeBodyGeometry,
+  new THREE.MeshLambertMaterial({ color: spikeBodyColor, flatShading: true }),
+  CFG.MAX_BULLETS
+);
+const spikeRimMesh = new THREE.InstancedMesh(
+  spikeRimGeometry,
+  new THREE.MeshLambertMaterial({ color: spikeRimColor, flatShading: true }),
+  CFG.MAX_BULLETS
+);
+for (const mesh of [spikeMesh, spikeRimMesh]) {
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  scene.add(mesh);
+}
 
 function syncBullets() {
   const r2 = (G.render + 4) * (G.render + 4), now = performance.now();
@@ -327,11 +343,13 @@ function syncBullets() {
       const spin = L.SPIKE.SPIN * (1 - Math.exp(-L.SPIKE.DRAG * age)) / L.SPIKE.DRAG;     // spins hard at launch and settles as the spike brakes
       dummy.position.y = .02;
       dummy.rotation.set(0, (b.rot || 0) + spin, 0);
-      dummy.scale.set(b.size * 1.5, b.size * 1.25, b.size * 1.5);
+      // Same 3-sided prism silhouette as the arena XP triangle, enlarged for combat.
+      dummy.scale.set(b.size * 1.9, b.size * .8, b.size * 1.9);
       dummy.updateMatrix();
       spikeMesh.setMatrixAt(sp, dummy.matrix);
-      tmpColor.setHex(b.hex).multiplyScalar(.85);
-      spikeMesh.setColorAt(sp, tmpColor);
+      dummy.scale.set(b.size * 2.05, b.size * .82, b.size * 2.05);
+      dummy.updateMatrix();
+      spikeRimMesh.setMatrixAt(sp, dummy.matrix);
       sp++;
       continue;
     }
@@ -364,9 +382,9 @@ function syncBullets() {
   fxMesh.count = m;
   fxMesh.instanceMatrix.needsUpdate = true;
   fxMesh.instanceColor.needsUpdate = true;
-  spikeMesh.count = sp;
+  spikeMesh.count = spikeRimMesh.count = sp;
   spikeMesh.instanceMatrix.needsUpdate = true;
-  if (spikeMesh.instanceColor) spikeMesh.instanceColor.needsUpdate = true;
+  spikeRimMesh.instanceMatrix.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------------------
