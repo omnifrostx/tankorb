@@ -596,8 +596,17 @@ function buildTankView(t) {
   const spikes = new THREE.Group();          // rammer spikes spin with this
   spikes.position.y = .45;
   g.add(spikes);
+  const shield = new THREE.Group();
+  const shieldMat = new THREE.MeshBasicMaterial({ color: 0x55caff, transparent: true, opacity: .2, wireframe: true, depthWrite: false });
+  const shieldShell = new THREE.Mesh(geo('spawnShieldShell', () => new THREE.SphereGeometry(1.48, 24, 16)), shieldMat);
+  shieldShell.scale.y = .62;
+  const shieldRing = new THREE.Mesh(geo('spawnShieldRing', () => new THREE.TorusGeometry(1.28, .07, 8, 48).rotateX(Math.PI / 2)), new THREE.MeshBasicMaterial({ color: 0x55caff, transparent: true, opacity: .75, depthWrite: false }));
+  shieldRing.position.y = .12;
+  shield.add(shieldShell, shieldRing);
+  shield.visible = false;
+  g.add(shield);
   scene.add(g);
-  return { g, pivot, spikes, ver: -1, spin: 0 };
+  return { g, pivot, spikes, shield, shieldMat, shieldRing, ver: -1, spin: 0 };
 }
 
 function buildBarrels(v, t) {
@@ -679,6 +688,14 @@ function syncTanks(dt) {
     v.g.position.set(t.px, 0, t.pz);
     v.g.scale.setScalar(t.sizeF);
     v.pivot.rotation.y = t.aim;
+    const protectedNow = t.shieldUntil > G.t;
+    v.shield.visible = protectedNow;
+    if (protectedNow) {
+      const pulse = .5 + .5 * Math.sin(performance.now() * .006);
+      v.shieldMat.opacity = .13 + pulse * .12;
+      v.shieldRing.material.opacity = .5 + pulse * .35;
+      v.shieldRing.scale.setScalar(1 + pulse * .035);
+    }
     if (v.orbs && v.orbs.length) {
       const wd = t.wind || 0, ready = !!t.railReady;       // the orb swells while you charge up (hold fire); the lasers show while a shot is ready or charging
       for (const orb of v.orbs) {

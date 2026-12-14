@@ -449,7 +449,7 @@ export class Tank {
     this.level = 1; this.xp = 0; this.totalXp = 0; this.points = 0; this.pointsTotal = 0; this.kills = 0;
     this.upg = { health: 0, damage: 0, bspeed: 0, reload: 0, move: 0, bhealth: 0 };
     this.vx = 0; this.vz = 0; this.aim = 0; this.cool = 0; this.lastHit = -99; this.combatUntil = -1;
-    this.dead = false; this.killedBy = ''; this.slowT = 0; this.burnT = 0; this.burnDps = 0; this.burnSrc = null;
+    this.dead = false; this.killedBy = ''; this.slowT = 0; this.burnT = 0; this.burnDps = 0; this.burnSrc = null; this.shieldUntil = 0;
     this.recalc();
     this.hp = this.maxHp;
   }
@@ -632,15 +632,18 @@ export class Tank {
 
 function hurtTank(t, amt, attacker) {
   if (t.dead) return;
-  // fighting another tank starts a human's reset cooldown (hitting a tank, or being hit by one)
+  // Spawn protection is mutual: protected tanks cannot hurt other tanks, and cannot be hurt.
+  if (t.shieldUntil > G.t || (attacker && attacker.shieldUntil > G.t)) return false;
+  // Fighting another tank starts a human's reset cooldown only when damage can actually happen.
   if (attacker && attacker !== t) {
     if (!t.isPlayer && attacker.px !== undefined && !attacker.dead) { t.threat = attacker; t.threatT = G.t + 6; }   // bots remember who hit them
     if (t.isPlayer) t.combatUntil = G.t + CFG.COMBAT_TIME;
     if (attacker.isPlayer) attacker.combatUntil = G.t + CFG.COMBAT_TIME;
   }
-  if (t.god) return;
+  if (t.god) return false;
   t.hp -= amt; t.lastHit = G.t;
   if (t.hp <= 0) killTank(t, attacker);
+  return true;
 }
 
 export function killTank(t, killer) {
@@ -676,6 +679,7 @@ export function spawnPlayer(name) {
   if (name) player.label = name;
   const p = freePos(0, 0, 150, 150, 6);
   player.px = p.x; player.pz = p.z;
+  player.shieldUntil = G.t + 20;
   player.shown = true;
   if (!tanks.includes(player)) tanks.push(player);
   G.slow = 99;
@@ -692,7 +696,7 @@ export function createHuman(name, style) {
 export function spawnHuman(t) {                       // first spawn and every respawn
   t.initStats();
   const p = freePos(0, 0, 150, 150, 6);
-  t.px = p.x; t.pz = p.z; t.shown = true;
+  t.px = p.x; t.pz = p.z; t.shieldUntil = G.t + 20; t.shown = true;
   t.inp.moveX = t.inp.moveZ = 0; t.inp.shooting = false; t.inp.spin = false;
   if (!tanks.includes(t)) tanks.push(t);
   G.slow = 99;
@@ -1063,8 +1067,10 @@ function breathe(t, dt) {
     const o = inCone(v.px, v.pz, v.radius);
     if (!o || !lineClear(o.x0, o.z0, v.px, v.pz)) continue;                  // walls stop it
     hurtTank(v, dmg, t);
-    if (c.burn) { v.burnT = Math.max(v.burnT, G.t + c.burn); v.burnSrc = t; v.burnDps = Math.max(v.burnDps, dps * .3); }
-    if (c.slow) v.slowT = Math.max(v.slowT, G.t + c.slow);
+    if (t.shieldUntil <= G.t && v.shieldUntil <= G.t) {
+      if (c.burn) { v.burnT = Math.max(v.burnT, G.t + c.burn); v.burnSrc = t; v.burnDps = Math.max(v.burnDps, dps * .3); }
+      if (c.slow) v.slowT = Math.max(v.slowT, G.t + c.slow);
+    }
   }
   for (const s of loaded) {
     if (s.dead || !inCone(s.x, s.z, s.radius)) continue;
@@ -1136,7 +1142,7 @@ function fireOneBeam(t, c, o) {
     const k = W / W0;                                                  // how much of its strength the beam still has
     if (h.s) { if (!h.s.dead) hurtShape(h.s, dmg * k, t); continue; }
     const o = h.o;
-    if (o.dead) continue;
+    if (o.dead || t.shieldUntil > G.t || o.shieldUntil > G.t) continue;
     // melee tanks shrug the beam off; everyone else resists in proportion to their Bullet Health vs our Beam Power
     const pen = o.melee ? c.meleeResist : Math.min(1.2, Math.max(.5, Math.pow(t.beamPower / Math.max(1, o.bh), .6)));
     // on top of the flat damage, every beam also takes a share of the target's MAX health (beamPct), so a railgun stays dangerous against the huge late-tree tanks
@@ -1305,8 +1311,10 @@ export function update(dt, inp) {
         const m = t.radius + r, dx = t.px - b.x, dz = t.pz - b.z;
         if (Math.abs(dx) < m && Math.abs(dz) < m && dx * dx + dz * dz < m * m) {
           hurtTank(t, dmg, b.owner);
-          if (b.slow) t.slowT = Math.max(t.slowT, G.t + b.slow);
-          if (b.burn) { t.burnT = Math.max(t.burnT, G.t + b.burn); t.burnSrc = b.owner; t.burnDps = Math.max(t.burnDps, dmg * 1.2); }   // fire keeps hurting for a moment (does not stack)
+          if (b.owner.shieldUntil <= G.t && t.shieldUntil <= G.t) {
+            if (b.slow) t.slowT = Math.max(t.slowT, G.t + b.slow);
+            if (b.burn) { t.burnT = Math.max(t.burnT, G.t + b.burn); t.burnSrc = b.owner; t.burnDps = Math.max(t.burnDps, dmg * 1.2); }
+          }   // fire keeps hurting for a moment (does not stack)
           const n = Math.hypot(b.vx, b.vz) || 1;
           t.vx += (b.vx / n) * .5; t.vz += (b.vz / n) * .5;           // small nudge only
           if (nearPlayer(t.px, t.pz)) emit({ t: 'hit', x: t.px, z: t.pz, src: t.id });
