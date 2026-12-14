@@ -597,19 +597,16 @@ function buildBarrels(v, t) {
     if (c.spike) {                              // square, block-built spike cannon (Roblox Tank Game style)
       const dark = mat(L.hsv(0, 0, .16));
       const edge = mat(L.hsv(0, 0, .34));
-      const cannonGeo = geo(`spikerBox${ww}|${ln}`, () => new THREE.BoxGeometry(ww, ww * .82, ln));
-      const muzzleGeo = geo(`spikerMuzzle${ww}`, () => new THREE.BoxGeometry(ww * 1.12, ww * .94, .18));
-      const openingGeo = geo(`spikerOpening${ww}`, () => new THREE.BoxGeometry(ww * .62, ww * .54, .035));
-      const loadGeo = geo(`sl${ww}`, () => new THREE.ConeGeometry(ww * .42, ww * 1.25, 3, 1).rotateX(Math.PI / 2));
+      const cannonGeo = geo(`spikerBox${ww}|${ln}`, () => new THREE.BoxGeometry(ww, ww, ln));
+      const muzzleGeo = geo(`spikerMuzzle${ww}`, () => new THREE.BoxGeometry(ww * 1.16, ww * 1.16, .2));
+      const openingGeo = geo(`spikerOpening${ww}`, () => new THREE.BoxGeometry(ww * .62, ww * .62, .035));
       const cannon = new THREE.Mesh(cannonGeo, dark);
       const muzzle = new THREE.Mesh(muzzleGeo, edge);
       const opening = new THREE.Mesh(openingGeo, dark);
-      const load = new THREE.Mesh(loadGeo, spikeMat(.82));
       cannon.position.set(off, 0, .35 + ln / 2);
       muzzle.position.set(off, 0, .35 + ln - .04);
-      opening.position.set(off, 0, .35 + ln + .055);
-      load.position.set(off, 0, .35 + ln + ww * .52);
-      arm.add(cannon, muzzle, opening, load);
+      opening.position.set(off, 0, .35 + ln + .075);
+      arm.add(cannon, muzzle, opening);
       v.pivot.add(arm);
       continue;
     }
@@ -1355,12 +1352,12 @@ function drawTankIcon(cv, key) {
     const off = bd[0], ang = bd[1];
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang * Math.PI / 180);
     const w = c.bw * (bd[3] || 1) * S, l = c.bl * S, y0 = -(.35 * S + l);
-    if (c.spike) {                                                    // square cannon with triangular spike loaded at the muzzle
-      const x = off * S, bw = w * 1.12, bh = w * .94;
+    if (c.spike) {                                                    // square box cannon; the spike only appears as a fired projectile
+      const x = off * S, bw = w * 1.16;
       ctx.fillStyle = '#292932'; ctx.fillRect(x - bw / 2, y0, bw, l);
-      ctx.fillStyle = '#626270'; ctx.fillRect(x - bw * .56, y0 - .08 * S, bw * 1.12, .2 * S);
-      ctx.fillStyle = '#17171d'; ctx.fillRect(x - bw * .29, y0 - .13 * S, bw * .58, .09 * S);
-      ctx.fillStyle = '#c9c9d6'; ctx.beginPath(); ctx.moveTo(x - bw * .25, y0 - .1 * S); ctx.lineTo(x + bw * .25, y0 - .1 * S); ctx.lineTo(x, y0 - bh * .8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#626270'; ctx.fillRect(x - bw * .58, y0 - .08 * S, bw * 1.16, .2 * S);
+      ctx.fillStyle = '#111116'; ctx.fillRect(x - bw * .31, y0 - .13 * S, bw * .62, .09 * S);
+      ctx.strokeStyle = '#858593'; ctx.lineWidth = Math.max(1, .045 * S); ctx.strokeRect(x - bw * .31, y0 - .13 * S, bw * .62, .09 * S);
     } else {
       ctx.fillStyle = '#2b2b33'; ctx.fillRect(off * S - w / 2, y0, w, l);
       ctx.fillStyle = '#6b6b78'; ctx.fillRect(off * S - w * .64, y0, w * 1.28, .3 * S);
