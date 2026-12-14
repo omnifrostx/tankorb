@@ -67,7 +67,7 @@ export const RAIL = {
 
 // Spikes (Spiker tanks): pointed spikes that are fired out FAST, spin, brake hard and then stay until you hit your limit (the oldest one goes first).
 // Launch speed = toss distance x DRAG, so a bigger DRAG means a harder, snappier launch that stops sooner (about 1 second).
-export const SPIKE = { LIMIT: 50, DRAG: 4.2, TOSS_PER: .6, SPIN: 40, MIN_REACH: .3, SIZE_NEAR: .65, SIZE_FAR: 1.5 };   // toss distance = class toss + TOSS_PER x Bullet Speed levels; SPIN = rad/s a fresh spike spins at (it fades with the drag)
+export const SPIKE = { LIMIT: 50, DRAG: 4.2, TOSS_PER: .6, SPIN: 40, MIN_REACH: .3, SIZE: .72, MEGA_SIZE: 1.4 };   // toss distance = class toss + TOSS_PER x Bullet Speed levels; SPIN = rad/s a fresh spike spins at (it fades with the drag)
 
 // Flame / Freezer heat bar (see recalc): a full bar is HEAT.SECONDS of nonstop fire, and Total Heat upgrades add PER_TOTAL seconds each.
 export const HEAT = {
@@ -99,7 +99,7 @@ function mk(name, barrels, lvl, nxt, desc, o = {}) {
     bsize: 1, pen: 1, hp: 1, speed: 1, body: 1, gamma: 0, recoil: .35, spikes: 0, size: 1, life: 2.2,
     rail: false, beamMult: 0, meleeResist: 1, beamWide: 1,     // rail = charge-and-fire beam tank; meleeResist = beam damage taken by melee tanks; beamWide = beam thickness
     heat: '',                                     // 'fire' | 'ice': a heat bar instead of ammo (Flame / Freezer tanks)
-    spike: false, toss: 0, spikeMax: 0,           // spike tanks: shoot triangle spikes that STAY (toss = how far they slide out, spikeMax = how many you can have out)
+    spike: false, spikeVariant: 'spike', toss: 0, spikeMax: 0,           // spike tanks: shoot triangle spikes that STAY (toss = how far they slide out, spikeMax = how many you can have out)
     range: 0, cone: 0,                            // flame / freezer breath: how far it reaches and its half-angle (radians)
     beamPct: 0,                                   // railgun: share of the target's MAX health each beam also takes
     fx: 0, burn: 0,                               // fx: how bullets look (1 fire, 2 ice)  burn: seconds a hit sets the target on fire
@@ -449,8 +449,7 @@ export class Tank {
     this.level = 1; this.xp = 0; this.totalXp = 0; this.points = 0; this.pointsTotal = 0; this.kills = 0;
     this.upg = { health: 0, damage: 0, bspeed: 0, reload: 0, move: 0, bhealth: 0 };
     this.vx = 0; this.vz = 0; this.aim = 0; this.cool = 0; this.lastHit = -99; this.combatUntil = -1;
-    this.dead = false; this.killedBy = ''; this.slowT = 0; this.burnT = 0; this.burnDps = 0; this.burnSrc = null;
-    this.shieldUntil = 0;
+    this.dead = false; this.killedBy = ''; this.slowT = 0; this.burnT = 0; this.burnDps = 0; this.burnSrc = null; this.shieldUntil = 0;
     this.recalc();
     this.hp = this.maxHp;
   }
@@ -602,7 +601,9 @@ export class Tank {
         // a spike slides out and stops. Each one lands at a random share (SPIKE.MIN_REACH..1) of the max throw, so spikes fill rings all the way out,
         // and the further a spike lands the bigger it is (small near the tank, big at the edge)
         const reach = c.spike ? rand(SPIKE.MIN_REACH, 1) : 1;
-        const bsz = c.spike ? size * (SPIKE.SIZE_NEAR + (SPIKE.SIZE_FAR - SPIKE.SIZE_NEAR) * reach) : size;
+        // One size value per spike variant drives both its rendered size and collision radius.
+        const spikeScale = c.spike ? (c.spikeVariant === 'mega' ? SPIKE.MEGA_SIZE : SPIKE.SIZE) * sf : size;
+        const bsz = c.spike ? spikeScale : size;
         let a, sp = c.spike ? (c.toss + SPIKE.TOSS_PER * statEff(this.upg.bspeed)) * SPIKE.DRAG * reach : this.bspeed;
         if (c.pellets > 1) {                       // shotgun: an even fan centred on the barrel, only a hair of jitter
           a = base + (n / (c.pellets - 1) * 2 - 1) * c.spread + rand(-.015, .015);
@@ -631,16 +632,19 @@ export class Tank {
 }
 
 function hurtTank(t, amt, attacker) {
-  if (t.dead || t.shieldUntil > G.t || (attacker && attacker.shieldUntil > G.t)) return;
-  // fighting another tank starts a human's reset cooldown (hitting a tank, or being hit by one)
+  if (t.dead) return;
+  // Spawn protection is mutual: protected tanks cannot hurt other tanks, and cannot be hurt.
+  if (t.shieldUntil > G.t || (attacker && attacker.shieldUntil > G.t)) return false;
+  // Fighting another tank starts a human's reset cooldown only when damage can actually happen.
   if (attacker && attacker !== t) {
     if (!t.isPlayer && attacker.px !== undefined && !attacker.dead) { t.threat = attacker; t.threatT = G.t + 6; }   // bots remember who hit them
     if (t.isPlayer) t.combatUntil = G.t + CFG.COMBAT_TIME;
     if (attacker.isPlayer) attacker.combatUntil = G.t + CFG.COMBAT_TIME;
   }
-  if (t.god) return;
+  if (t.god) return false;
   t.hp -= amt; t.lastHit = G.t;
   if (t.hp <= 0) killTank(t, attacker);
+  return true;
 }
 
 export function killTank(t, killer) {
@@ -673,10 +677,10 @@ player.dead = true;               // alive only after the player presses Play
 
 export function spawnPlayer(name) {
   player.initStats();
-  player.shieldUntil = G.t + 20;
   if (name) player.label = name;
   const p = freePos(0, 0, 150, 150, 6);
   player.px = p.x; player.pz = p.z;
+  player.shieldUntil = G.t + 20;
   player.shown = true;
   if (!tanks.includes(player)) tanks.push(player);
   G.slow = 99;
@@ -692,9 +696,8 @@ export function createHuman(name, style) {
 }
 export function spawnHuman(t) {                       // first spawn and every respawn
   t.initStats();
-  t.shieldUntil = G.t + 20;
   const p = freePos(0, 0, 150, 150, 6);
-  t.px = p.x; t.pz = p.z; t.shown = true;
+  t.px = p.x; t.pz = p.z; t.shieldUntil = G.t + 20; t.shown = true;
   t.inp.moveX = t.inp.moveZ = 0; t.inp.shooting = false; t.inp.spin = false;
   if (!tanks.includes(t)) tanks.push(t);
   G.slow = 99;
@@ -1064,10 +1067,11 @@ function breathe(t, dt) {
     if (v === t || v.dead) continue;
     const o = inCone(v.px, v.pz, v.radius);
     if (!o || !lineClear(o.x0, o.z0, v.px, v.pz)) continue;                  // walls stop it
-    if (v.shieldUntil > G.t || t.shieldUntil > G.t) continue;
     hurtTank(v, dmg, t);
-    if (c.burn) { v.burnT = Math.max(v.burnT, G.t + c.burn); v.burnSrc = t; v.burnDps = Math.max(v.burnDps, dps * .3); }
-    if (c.slow) v.slowT = Math.max(v.slowT, G.t + c.slow);
+    if (t.shieldUntil <= G.t && v.shieldUntil <= G.t) {
+      if (c.burn) { v.burnT = Math.max(v.burnT, G.t + c.burn); v.burnSrc = t; v.burnDps = Math.max(v.burnDps, dps * .3); }
+      if (c.slow) v.slowT = Math.max(v.slowT, G.t + c.slow);
+    }
   }
   for (const s of loaded) {
     if (s.dead || !inCone(s.x, s.z, s.radius)) continue;
@@ -1139,7 +1143,7 @@ function fireOneBeam(t, c, o) {
     const k = W / W0;                                                  // how much of its strength the beam still has
     if (h.s) { if (!h.s.dead) hurtShape(h.s, dmg * k, t); continue; }
     const o = h.o;
-    if (o.dead) continue;
+    if (o.dead || t.shieldUntil > G.t || o.shieldUntil > G.t) continue;
     // melee tanks shrug the beam off; everyone else resists in proportion to their Bullet Health vs our Beam Power
     const pen = o.melee ? c.meleeResist : Math.min(1.2, Math.max(.5, Math.pow(t.beamPower / Math.max(1, o.bh), .6)));
     // on top of the flat damage, every beam also takes a share of the target's MAX health (beamPct), so a railgun stays dangerous against the huge late-tree tanks
@@ -1308,7 +1312,7 @@ export function update(dt, inp) {
         const m = t.radius + r, dx = t.px - b.x, dz = t.pz - b.z;
         if (Math.abs(dx) < m && Math.abs(dz) < m && dx * dx + dz * dz < m * m) {
           hurtTank(t, dmg, b.owner);
-          if (t.shieldUntil <= G.t && !(b.owner && b.owner.shieldUntil > G.t)) {
+          if (b.owner.shieldUntil <= G.t && t.shieldUntil <= G.t) {
             if (b.slow) t.slowT = Math.max(t.slowT, G.t + b.slow);
             if (b.burn) { t.burnT = Math.max(t.burnT, G.t + b.burn); t.burnSrc = b.owner; t.burnDps = Math.max(t.burnDps, dmg * 1.2); }
           }   // fire keeps hurting for a moment (does not stack)
@@ -1327,7 +1331,7 @@ export function update(dt, inp) {
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
     if (!b.dead) bullets[w++] = b;
-    else if (nearPlayer(b.x, b.z)) emit({ t: 'bulletPop', x: b.x, y: b.y, z: b.z, size: b.size, hex: b.hex });
+    else if (nearPlayer(b.x, b.z)) emit({ t: 'bulletPop', x: b.x, y: b.y, z: b.z, size: b.size, hex: b.hex, spike: !!b.spike });
   }
   bullets.length = w;
 

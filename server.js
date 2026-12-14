@@ -301,7 +301,7 @@ function snapshot(c) {
     const dx = t.px - px, dz = t.pz - pz;
     if (t !== me && dx * dx + dz * dz > R2) continue;
     seenT.add(t.id);
-    tk.push([t.id, r2(t.px), r2(t.pz), r2(t.aim), Math.round(t.hp), Math.round(t.maxHp), t.level, CLS_INDEX[t.cls], r2(t.charge), Math.round(t.beamLen), r1(t.vx), r1(t.vz), r2(t.wind), t.overheated ? 1 : 0]);
+    tk.push([t.id, r2(t.px), r2(t.pz), r2(t.aim), Math.round(t.hp), Math.round(t.maxHp), t.level, CLS_INDEX[t.cls], r2(t.charge), Math.round(t.beamLen), r1(t.vx), r1(t.vz), r2(t.wind), t.overheated ? 1 : 0, r1(Math.max(0, t.shieldUntil - L.G.t))]);
     if (!known.tanks.has(t.id)) { known.tanks.add(t.id); tn.push([t.id, t.label, t.style, t.verified ? 1 : 0, t.isPlayer ? 1 : 0]); }
   }
   for (const id of known.tanks) if (!seenT.has(id)) known.tanks.delete(id);
@@ -337,8 +337,7 @@ function snapshot(c) {
       hp: Math.round(me.hp), lv: me.level, xp: Math.round(me.xp), tx: Math.round(me.totalXp), pt: me.points, pp: me.pointsTotal,
       up: L.UPGRADES.map((k) => me.upg[k]), cls: CLS_INDEX[me.cls], kl: me.kills, cb: r1(me.combatLeft()),
       cl: c.tainted ? 0 : 1, sl: r1(Math.max(0, me.slowT - L.G.t)), sd: me.shards, cp: L.UPGRADES.map((k) => me.caps[k]),
-      shd: r1(Math.max(0, me.shieldUntil - L.G.t)),
-      d: me.dead ? 1 : 0, kb: me.killedBy, by: me.bypass ? 1 : 0, cap: me.bypassCap, god: me.god ? 1 : 0, st: me.staffTanks ? 1 : 0,
+      d: me.dead ? 1 : 0, kb: me.killedBy, shd: r1(Math.max(0, me.shieldUntil - L.G.t)), by: me.bypass ? 1 : 0, cap: me.bypassCap, god: me.god ? 1 : 0, st: me.staffTanks ? 1 : 0,
     },
     tk, bl,
   };
