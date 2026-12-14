@@ -598,16 +598,15 @@ export class Tank {
       const mx = this.px + sb * len + cb * off * sf, mz = this.pz + cb * len - sb * off * sf;
       for (let n = 0; n < c.pellets; n++) {
         if (bullets.length >= CFG.MAX_BULLETS) break;
-        // a spike slides out and stops. Each one lands at a random share (SPIKE.MIN_REACH..1) of the max throw, so spikes fill rings all the way out,
-        // and the further a spike lands the bigger it is (small near the tank, big at the edge)
-        const reach = c.spike ? rand(SPIKE.MIN_REACH, 1) : 1;
+        // Spikes all travel the same maximum distance; don't randomise their reach.
+        const reach = 1;
         // One size value per spike variant drives both its rendered size and collision radius.
         const spikeScale = c.spike ? (c.spikeVariant === 'mega' ? SPIKE.MEGA_SIZE : SPIKE.SIZE) * sf : size;
         const bsz = c.spike ? spikeScale : size;
         let a, sp = c.spike ? (c.toss + SPIKE.TOSS_PER * statEff(this.upg.bspeed)) * SPIKE.DRAG * reach : this.bspeed;
         if (c.pellets > 1) {                       // shotgun: an even fan centred on the barrel, only a hair of jitter
           a = base + (n / (c.pellets - 1) * 2 - 1) * c.spread + rand(-.015, .015);
-          sp *= rand(.95, 1.05);
+          if (!c.spike) sp *= rand(.95, 1.05);
         } else a = base + rand(-c.spread, c.spread);
         const nb = {
           id: ++bulletSeq, owner: this, x: mx, y: .6 * sf, z: mz, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp,
