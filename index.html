@@ -66,6 +66,9 @@
   #xpBar { position: relative; height: 22px; margin-top: 4px; border-radius: 12px; background: var(--panel); border: 2px solid var(--outline); overflow: hidden; }
   #xpFill { height: 100%; width: 0; background: linear-gradient(var(--gold), #f0a928); border-radius: 10px; }
   #xpText { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 600; text-shadow: 0 1px 2px #000; }
+  #spawnShield { display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin: 7px auto 0; padding: 5px 12px; border: 1px solid rgba(100,205,255,.75); border-radius: 18px; background: rgba(8,45,75,.82); color: #9ee7ff; font-size: 14px; font-weight: 800; text-shadow: 0 1px 3px #001; box-shadow: 0 0 12px rgba(55,175,255,.25); }
+  #spawnShield svg { width: 19px; height: 19px; fill: rgba(65,180,255,.25); stroke: #8fe2ff; stroke-width: 2; stroke-linejoin: round; }
+  #spawnShield.hidden { display: none !important; }
   #popups { margin-top: 8px; min-height: 56px; font-size: 18px; font-weight: 600; color: var(--gold); line-height: 1.45; }
   #popups div:first-child { font-size: 20px; }
   #popups div:nth-child(n+2) { opacity: .7; }
@@ -525,6 +528,7 @@
         <div id="xpBar"><div id="xpFill"></div><div id="xpText"></div></div>
       </div>
     </div>
+    <div id="spawnShield" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 5v6c0 5-3.4 8.8-8 11-4.6-2.2-8-6-8-11V5l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5" fill="none"/></svg><span>SHIELDED</span><span id="shieldCountdown">20s</span></div>
     <div id="popups" class="stroke"></div>
   </div>
 
