@@ -9,6 +9,8 @@
 //   speed     movement speed multiplier                     size     body size multiplier
 //   body      ramming (contact) damage multiplier           bw, bl   barrel width / length (looks only)
 //   spikes    number of body spikes (looks only)
+//   spiker tanks: dmg = how hard ONE spike hits whatever touches it, pen = spike health (very high, so spikes stop railgun beams and bullets)
+//   spikes tanks: toss (how far a spike slides out at 0 Bullet Speed; each Bullet Speed upgrade adds a bit), spikeMax (how many you can have out)
 //   specials: beamMult / beamWide / meleeResist / beamPct (railguns; beamPct = share of the target's MAX health each beam also takes), slow (seconds a hit slows),
 //             burn (seconds a hit burns), home (bullet steering), range + cone (Flame / Freezer: how far the breath reaches and its half-angle in radians;
 //             their dmg and reload numbers set how hard it burns, and the Flame Range upgrade stretches range)
@@ -57,6 +59,12 @@ export const TANK_CONFIG = {
   megaFlame: { reload: 0.08, dmg: 2.083, bspeed: 0.75, bsize: 2, pen: 0.613, life: 0.6, spread: 0.2, pellets: 1, recoil: 0.05, hp: 2.333, speed: 1, size: 1, body: 1, bw: 1.2, bl: 1.2, burn: 1.2, range: 13, cone: 0.4 },   // Mega Flame, level 80
   flareback: { reload: 0.09, dmg: 2.008, bspeed: 0.75, bsize: 2, pen: 0.702, life: 0.65, spread: 0.2, pellets: 1, recoil: 0.05, hp: 3.683, speed: 1, size: 1.008, body: 1, bw: 1.2, bl: 1.2, burn: 1.2, range: 13, cone: 0.38 },   // Flareback, level 110
   STORM: { reload: 0.14, dmg: 0.9, bspeed: 2.4, bsize: 3.15, pen: 4.1, life: 2.8, spread: 0.009, pellets: 6, recoil: 32, hp: 0.75, speed: 1, size: 1.2, body: 1, bw: 1.5, bl: 1.35 },   // STORM, level 1
+  spiker: { reload: 1, dmg: 7.928, bspeed: 1, bsize: 1.3, pen: 12, life: 1, spread: 0.05, pellets: 1, recoil: 0.1, hp: 1.9, speed: 1.1, size: 1, body: 2.5, bw: 0.6, bl: 1.3, spikes: 6, toss: 3, spikeMax: 50 },   // Spiker, level 30
+  doubleSpiker: { reload: 0.7, dmg: 8.177, bspeed: 1, bsize: 1.3, pen: 12, life: 1, spread: 0.05, pellets: 1, recoil: 0.1, hp: 2.1, speed: 1.1, size: 1, body: 3, bw: 0.6, bl: 1.3, spikes: 7, toss: 3.2, spikeMax: 50 },   // Double Spiker, level 42
+  triSpiker: { reload: 1, dmg: 7.632, bspeed: 1, bsize: 1.25, pen: 12, life: 1, spread: 0.05, pellets: 1, recoil: 0.1, hp: 2.2, speed: 1.1, size: 1.016, body: 3, bw: 0.6, bl: 1.3, spikes: 7, toss: 3.2, spikeMax: 50 },   // Tri-Spiker, level 42
+  allspiker: { reload: 1, dmg: 8.249, bspeed: 1, bsize: 1.25, pen: 12, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 3, speed: 1.1, size: 1.024, body: 4, bw: 0.6, bl: 1.3, spikes: 8, toss: 3.5, spikeMax: 50 },   // Allspiker, level 60
+  megaSpiker: { reload: 1.3, dmg: 13.404, bspeed: 1, bsize: 2, pen: 16, life: 1, spread: 0.04, pellets: 1, recoil: 0.1, hp: 3.6, speed: 1.1, size: 1, body: 5, bw: 0.9, bl: 1.3, spikes: 10, toss: 3.5, spikeMax: 50 },   // Mega Spiker, level 60
+  ultraspiker: { reload: 1.2, dmg: 9.108, bspeed: 1, bsize: 1.4, pen: 12, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 13, speed: 1.1, size: 1.4, body: 8, bw: 0.6, bl: 1.3, spikes: 12, toss: 4.5, spikeMax: 50 },   // Ultraspiker, level 200
 
   // ---- tanks that are NOT in the game right now (they sit on the SHELF in tree.js). Their numbers wait here, ready for when you move them back. ----
   seeker: { reload: 0.8, dmg: 1.375, bspeed: 1.5, bsize: 0.9, pen: 1.08, life: 2.8, spread: 0.01, pellets: 1, recoil: 0.25, hp: 1.5, speed: 1, size: 1, body: 1, bw: 0.55, bl: 1.6 },   // Seeker, level 30
@@ -138,12 +146,6 @@ export const TANK_CONFIG = {
   blizzard: { reload: 1, dmg: 1, bspeed: 1, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 0, hp: 7.083, speed: 1.4, size: 1.2, body: 9, bw: 0.68, bl: 1.75, spikes: 12 },   // Blizzard, level 110
   plower: { reload: 0.9, dmg: 1.333, bspeed: 1, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 0, hp: 4.2, speed: 1.1, size: 1, body: 5, bw: 0.68, bl: 1.75, spikes: 8 },   // Plower, level 80
   dozer: { reload: 0.8, dmg: 1.875, bspeed: 1, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 0, hp: 8.867, speed: 1.2, size: 1.35, body: 8, bw: 0.68, bl: 1.75, spikes: 10 },   // Dozer, level 130
-  spiker: { reload: 0.9, dmg: 0.75, bspeed: 1, bsize: 0.8, pen: 0.84, life: 1.8, spread: 0.03, pellets: 1, recoil: 0.15, hp: 1.875, speed: 1.1, size: 1, body: 2.5, bw: 0.45, bl: 1.4, spikes: 6 },   // Spiker, level 30
-  doubleSpiker: { reload: 0.6, dmg: 0.81, bspeed: 1, bsize: 0.8, pen: 0.896, life: 1.8, spread: 0.03, pellets: 1, recoil: 0.15, hp: 2.125, speed: 1.1, size: 1, body: 3, bw: 0.45, bl: 1.4, spikes: 7 },   // Double Spiker, level 42
-  triSpiker: { reload: 0.876, dmg: 0.757, bspeed: 1, bsize: 0.781, pen: 0.918, life: 1.8, spread: 0.03, pellets: 1, recoil: 0.15, hp: 2.189, speed: 1.1, size: 1.016, body: 3, bw: 0.45, bl: 1.4, spikes: 7 },   // Tri-Spiker, level 42
-  allspiker: { reload: 0.888, dmg: 0.814, bspeed: 1, bsize: 0.771, pen: 1.015, life: 1.8, spread: 0.03, pellets: 1, recoil: 0, hp: 3, speed: 1.1, size: 1.024, body: 4, bw: 0.45, bl: 1.4, spikes: 8 },   // Allspiker, level 60
-  megaSpiker: { reload: 1, dmg: 1.2, bspeed: 1, bsize: 0.8, pen: 0.98, life: 1.8, spread: 0.03, pellets: 1, recoil: 0.15, hp: 3.6, speed: 1.1, size: 1, body: 5, bw: 0.45, bl: 1.4, spikes: 10 },   // Mega Spiker, level 60
-  ultraspiker: { reload: 0.939, dmg: 1.285, bspeed: 1, bsize: 0.733, pen: 1.771, life: 1.8, spread: 0.03, pellets: 1, recoil: 0, hp: 13, speed: 1.1, size: 1.4, body: 8, bw: 0.45, bl: 1.4, spikes: 12 },   // Ultraspiker, level 200
   corrupted: { reload: 0.914, dmg: 0.979, bspeed: 1, bsize: 0.752, pen: 1.286, life: 1.8, spread: 0.03, pellets: 1, recoil: 0, hp: 6.233, speed: 1.1, size: 1.2, body: 6, bw: 0.45, bl: 1.4, spikes: 10 },   // Corrupted, level 110
   rangespiker: { reload: 1.1, dmg: 2.333, bspeed: 1.8, bsize: 0.8, pen: 1.073, life: 3, spread: 0.03, pellets: 1, recoil: 0.15, hp: 2.917, speed: 1.1, size: 1, body: 3, bw: 0.45, bl: 2, spikes: 6 },   // Rangespiker, level 80
   striker: { reload: 1, dmg: 3.833, bspeed: 2.2, bsize: 0.8, pen: 1.213, life: 3.4, spread: 0.03, pellets: 1, recoil: 0.15, hp: 4.25, speed: 1.1, size: 1, body: 4, bw: 0.45, bl: 2.2, spikes: 8 },   // Striker, level 110

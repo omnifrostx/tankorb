@@ -307,14 +307,32 @@ function updateBreath(dt) {
   for (const m of [flameMesh, iceMesh]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
 
+// Spikes: flat triangles that point the way they were thrown and then just sit there
+const spikeMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(.5, .5, .3, 3), new THREE.MeshLambertMaterial({ color: 0xffffff }), CFG.MAX_BULLETS);
+spikeMesh.frustumCulled = false;
+spikeMesh.count = 0;
+spikeMesh.setColorAt(0, new THREE.Color(0xffffff));
+scene.add(spikeMesh);
+
 function syncBullets() {
   const r2 = (G.render + 4) * (G.render + 4), now = performance.now();
-  let n = 0, m = 0;
+  let n = 0, m = 0, sp = 0;
   for (const b of bullets) {
     const dx = b.x - player.px, dz = b.z - player.pz;
     if (dx * dx + dz * dz > r2) continue;
     dummy.position.set(b.x, b.y, b.z);
     dummy.rotation.set(0, 0, 0);
+    if (b.fx === 3) {                                  // a spike
+      dummy.position.y = .25;
+      dummy.rotation.set(0, b.rot || 0, 0);
+      dummy.scale.set(b.size * 1.5, 1, b.size * 1.5);
+      dummy.updateMatrix();
+      spikeMesh.setMatrixAt(sp, dummy.matrix);
+      tmpColor.setHex(b.hex).multiplyScalar(.85);
+      spikeMesh.setColorAt(sp, tmpColor);
+      sp++;
+      continue;
+    }
     if (b.fx) {
       // how far through its life this bullet is (0 new .. 1 gone): offline bullets count their life down, online ones are timed here
       const f = b.born !== undefined ? Math.min(1, (now - b.born) / 1000 / Math.max(.1, b.life0 || .5)) : 1 - b.life / Math.max(.1, b.life0 || 1);
@@ -344,6 +362,9 @@ function syncBullets() {
   fxMesh.count = m;
   fxMesh.instanceMatrix.needsUpdate = true;
   fxMesh.instanceColor.needsUpdate = true;
+  spikeMesh.count = sp;
+  spikeMesh.instanceMatrix.needsUpdate = true;
+  if (spikeMesh.instanceColor) spikeMesh.instanceColor.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1243,14 +1264,18 @@ const UPG_TIPS_RAIL = {
 const UPG_TIPS_FLAME = {
   bspeed: 'Flame range: how far the fire reaches.',
   reload: 'Charge rate: how fast you fire AND how fast the heat bar refills once you stop.',
-  bhealth: 'Total heat: a bigger bar, so you can keep firing for longer before running dry.',
+  bhealth: 'Total heat: a bigger bar, so you can keep firing for longer before running dry. (Breaking enemy bullets with the flame also drains the bar.)',
 };
 const UPG_TIPS_FREEZER = {
   bspeed: 'Freeze range: how far the ice reaches.',
   reload: 'Charge rate: how fast you fire AND how fast the bar refills once you stop.',
   bhealth: 'Total cold: a bigger bar, so you can keep firing for longer before running dry.',
 };
-const UPG_TIPS_KIND = { melee: UPG_TIPS_MELEE, rail: UPG_TIPS_RAIL, flame: UPG_TIPS_FLAME, freezer: UPG_TIPS_FREEZER };
+const UPG_TIPS_SPIKER = {
+  bspeed: 'Spike throw: how far your spikes slide out before they stop (they never fly, they stay put).',
+  bhealth: 'Spike health: tougher spikes survive more hits, block bullets and railgun beams for longer, and hit harder when something touches them.',
+};
+const UPG_TIPS_KIND = { melee: UPG_TIPS_MELEE, rail: UPG_TIPS_RAIL, flame: UPG_TIPS_FLAME, freezer: UPG_TIPS_FREEZER, spiker: UPG_TIPS_SPIKER };
 const upgList = $('upgList');
 const upgRows = UPGRADES.map((k, i) => {
   const b = document.createElement('button');
@@ -1320,8 +1345,9 @@ const idxFrom = (k) => (CLASSES[k].from || []).filter(idxVisible);
 const idxInto = (k) => CLASSES[k].nxt.filter(idxVisible);
 function idxSpecial(c) {
   const out = [];
+  if (c.spike) out.push(`throws slow triangle spikes that stay on the field (up to ${c.spikeMax || 50})`);
   if (c.rail) out.push(c.barrels.length > 1 ? `railgun: ${c.barrels.length} beams per shot, charges up before firing` : 'railgun beam, charges up before firing');
-  if (c.heat) out.push(c.heat === 'fire' ? 'breathes a cone of flame (burns), heat bar: runs dry, refills when you stop' : 'breathes a cone of frost (slows), heat bar: runs dry, refills when you stop');
+  if (c.heat) out.push(c.heat === 'fire' ? 'breathes a cone of flame (burns, breaks bullets), heat bar: runs dry, refills when you stop' : 'breathes a cone of frost (slows, breaks bullets), heat bar: runs dry, refills when you stop');
   if (c.home > 0) out.push('shots steer at enemies (drone stand-in)');
   if (c.slow > 0) out.push('slows what it hits');
   if (c.frag) out.push('bullets burst into fragments');

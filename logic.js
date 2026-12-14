@@ -9,7 +9,7 @@ export const CFG = {
   CENTER_HALF: 60,     // the courtyard's four L-shaped walls sit at (+-60, +-60)
   NUM_BOTS: 14,
   MAX_BOTS: 80,
-  MAX_BULLETS: 420,
+  MAX_BULLETS: 900,
   MAX_LEVEL: 300,
   POINT_LEVELS: 60,    // you earn an upgrade point on every level up to this level
   SPIN_SPEED: 4.2,     // radians per second when Spin is on (clockwise)
@@ -29,6 +29,7 @@ export const UPGRADE_NAMES_KIND = {
   gun: UPGRADE_NAMES,
   melee: ['Health', 'Body Damage', 'Bullet Speed', 'Reload', 'Move Speed', 'Health Regen'],
   rail: ['Health', 'Damage', 'Beam Range', 'Charge Speed', 'Move Speed', 'Beam Power'],
+  spiker: ['Health', 'Damage', 'Spike Throw', 'Reload', 'Move Speed', 'Spike Health'],
   flame: ['Health', 'Damage', 'Flame Range', 'Charge Rate', 'Move Speed', 'Total Heat'],
   freezer: ['Health', 'Damage', 'Freeze Range', 'Charge Rate', 'Move Speed', 'Total Cold'],
 };
@@ -52,6 +53,7 @@ export const RAIL = {
   COST_START: 1 / 2,    // share of the bar one shot costs with no upgrades
   COST_MAX: 1 / 3,      // ...and with Charge Speed maxed: the bar holds 3 shots at best
   BULLET_DRAIN: .6,     // share of a bullet's health that comes off the beam when it crosses it (the bullet itself loses the beam's full power)
+  SPIKE_DRAIN: 1,       // a spike takes its full bullet health off the beam (and, with no crowd discount, a spike wall stops a beam dead)
   WALL_DECAY: .6,       // a crowd of bullets (Ultra and other spray tanks): the 2nd bullet the beam crosses only takes this share of its health off the beam, the 3rd this squared, ... so a wall can slow a beam but not stop it forever
   PEN_MULT: 1.6,        // beam power vs bullets: Beam Power x this is what the beam has to burn through enemy bullets (see fireBeam)
   WIND_START: 1.0,      // seconds you must hold fire to charge up EVERY shot (even the first), with no upgrades
@@ -63,9 +65,14 @@ export const RAIL = {
   BEAM_HALF: 1.25,      // half-width of the beam's hit area (thicker than before)
 };
 
+// Spikes (Spiker tanks): slow triangles that slide out a little and then stay until you hit your limit (the oldest one goes first).
+export const SPIKE = { LIMIT: 50, DRAG: 3.2, TOSS_PER: .5 };   // toss distance = class toss + TOSS_PER x Bullet Speed levels
+
 // Flame / Freezer heat bar (see recalc): a full bar is HEAT.SECONDS of nonstop fire, and Total Heat upgrades add PER_TOTAL seconds each.
 export const HEAT = {
-  SECONDS: 3.5, PER_TOTAL: .35,
+  SECONDS: 6, PER_TOTAL: .45,        // a fresh Flame / Freezer holds a lot of heat (6 s of fire); Total Heat upgrades add to it
+  BREAK_LIMIT: 30,                   // the breath wipes out bullets up to this much bullet health per frame (x (1 + level/100))
+  BREAK_COST: .003,                  // ...and every point of bullet health it breaks costs this share of the bar
   REGEN_BASE: .12, REGEN_PER: .03,   // bar refilled per second once you stop firing; each Charge Rate upgrade adds REGEN_PER
   RESUME: .25,                       // after running dry you must refill this much before you can fire again
 };
@@ -91,6 +98,7 @@ function mk(name, barrels, lvl, nxt, desc, o = {}) {
     bsize: 1, pen: 1, hp: 1, speed: 1, body: 1, gamma: 0, recoil: .35, spikes: 0, size: 1, life: 2.2,
     rail: false, beamMult: 0, meleeResist: 1, beamWide: 1,     // rail = charge-and-fire beam tank; meleeResist = beam damage taken by melee tanks; beamWide = beam thickness
     heat: '',                                     // 'fire' | 'ice': a heat bar instead of ammo (Flame / Freezer tanks)
+    spike: false, toss: 0, spikeMax: 0,           // spike tanks: shoot triangle spikes that STAY (toss = how far they slide out, spikeMax = how many you can have out)
     range: 0, cone: 0,                            // flame / freezer breath: how far it reaches and its half-angle (radians)
     beamPct: 0,                                   // railgun: share of the target's MAX health each beam also takes
     fx: 0, burn: 0,                               // fx: how bullets look (1 fire, 2 ice)  burn: seconds a hit sets the target on fire
@@ -466,7 +474,8 @@ export class Tank {
     this.regenDelay = Math.max(1.5, 6 - .25 * rg);                 // seconds without damage before healing starts (was 5)
     this.rail = !!c.rail;
     this.heat = c.heat || '';
-    this.kind = this.melee ? 'melee' : this.rail ? 'rail' : this.heat === 'fire' ? 'flame' : this.heat === 'ice' ? 'freezer' : 'gun';  // decides how the upgrade rows are named
+    this.kind = this.melee ? 'melee' : this.rail ? 'rail' : c.spike ? 'spiker' : this.heat === 'fire' ? 'flame' : this.heat === 'ice' ? 'freezer' : 'gun';
+    this.heatBreak = HEAT.BREAK_LIMIT * (1 + c.lvl / 100);  // decides how the upgrade rows are named
     // Flame / Freezer: the bar is how long you can fire. Total Heat (Cold) = seconds of nonstop fire from a full bar; Charge Rate = fire rate AND how fast the bar refills.
     this.breathRange = (c.range || 0) * (1 + .06 * u.bspeed);                       // Flame Range / Freeze Range upgrades
     this.heatSeconds = HEAT.SECONDS + HEAT.PER_TOTAL * u.bhealth;
@@ -556,6 +565,17 @@ export class Tank {
     this.shards -= cost; this.caps[key]++;
     return true;
   }
+  // keep at most spikeMax spikes out: the oldest ones disappear first
+  trackSpike(c, nb) {
+    const list = this.spikeList || (this.spikeList = []);
+    list.push(nb);
+    const max = c.spikeMax || SPIKE.LIMIT;
+    if (list.length > max) {
+      const live = list.filter((s) => !s.dead);
+      while (live.length > max) live.shift().dead = true;
+      this.spikeList = live;
+    }
+  }
   shoot() {
     if (CLASSES[this.cls].rail) { if (!this.dead && this.cool <= 0) this.railHold = true; return; }   // railgun: holding fire charges (railTick)
     if (this.heat) {                                                   // Flame / Freezer: needs heat in the bar; run dry and you must let it refill a bit
@@ -577,21 +597,24 @@ export class Tank {
       const mx = this.px + sb * len + cb * off * sf, mz = this.pz + cb * len - sb * off * sf;
       for (let n = 0; n < c.pellets; n++) {
         if (bullets.length >= CFG.MAX_BULLETS) break;
-        let a, sp = this.bspeed;
+        let a, sp = c.spike ? (c.toss + SPIKE.TOSS_PER * statEff(this.upg.bspeed)) * SPIKE.DRAG : this.bspeed;   // a spike slides (toss) units out and stops
         if (c.pellets > 1) {                       // shotgun: an even fan centred on the barrel, only a hair of jitter
           a = base + (n / (c.pellets - 1) * 2 - 1) * c.spread + rand(-.015, .015);
           sp *= rand(.95, 1.05);
         } else a = base + rand(-c.spread, c.spread);
-        bullets.push({
+        const nb = {
           id: ++bulletSeq, owner: this, x: mx, y: .6 * sf, z: mz, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp,
-          bh: this.bh, dpb: this.dmgPerBh, size, r: size / 2, life: c.life,
+          bh: this.bh, dpb: this.dmgPerBh, size, r: size / 2, life: c.spike ? Infinity : c.life,
           // Gamma grows the hit radius over time. It changes area only, never bullet damage.
           gamma: c.gamma, gammaMaxR: c.gamma > 0 ? 39 : size / 2,
           gammaGrow: c.gamma > 0 ? (c.gamma * 6 / c.bspeed) : 0,
           gammaStartR: size / 2, gammaElapsed: 0,
           gammaDuration: c.gamma > 0 ? Math.max(0, (54 - size / 2) / Math.max(c.gamma * 6 / c.bspeed, .0001)) : 0,
-          dead: false, hex: this.bulletHex, i: 0, home: c.home, slow: c.slow, frag: c.frag, fx: c.fx, burn: c.burn, life0: c.life,
-        });
+          dead: false, hex: this.bulletHex, i: 0, home: c.home, slow: c.slow, frag: c.frag, fx: c.spike ? 3 : c.fx, burn: c.burn, life0: c.spike ? 0 : c.life,
+          spike: !!c.spike, drag: SPIKE.DRAG, rot: a,
+        };
+        bullets.push(nb);
+        if (nb.spike) this.trackSpike(c, nb);
       }
       this.vx -= sb * recoil; this.vz -= cb * recoil;
     }
@@ -617,6 +640,7 @@ function hurtTank(t, amt, attacker) {
 export function killTank(t, killer) {
   if (t.dead) return;
   t.dead = true;
+  if (t.spikeList) { for (const s of t.spikeList) s.dead = true; t.spikeList = []; }
   t.killedBy = killer ? killer.label : 'a shape';
   if (t.isPlayer || nearPlayer(t.px, t.pz)) emit({ t: 'tankPop', x: t.px, z: t.pz, r: t.radius, hex: t.bodyHex, src: t.id });
   if (killer && !killer.dead) {
@@ -671,6 +695,7 @@ export function removeHuman(t) {
   const i = humans.indexOf(t); if (i >= 0) humans.splice(i, 1);
   const j = tanks.indexOf(t); if (j >= 0) tanks.splice(j, 1);
   t.dead = true;
+  if (t.spikeList) { for (const s of t.spikeList) s.dead = true; t.spikeList = []; }
 }
 export const NO_INPUT = { moveX: 0, moveZ: 0, aim: null, spin: false, shooting: false };
 
@@ -838,7 +863,7 @@ function botThink(b, dt, out) {
     if (!b.barrels.length) { out.x = dx / d; out.z = dz / d; }      // rammers just charge
     else {
       // how far this tank's shots reach decides how close it wants to be (flamethrowers must get close, snipers stay back)
-      const reach = b.rail ? 70 : b.heat ? Math.max(4, b.breathRange * .9) : Math.max(10, b.bspeed * (CLASSES[b.cls].life || 2) * .9);
+      const reach = b.rail ? 70 : CLASSES[b.cls].spike ? 14 : b.heat ? Math.max(4, b.breathRange * .9) : Math.max(10, b.bspeed * (CLASSES[b.cls].life || 2) * .9);
       const far = b.rail ? 38 : Math.min(16, reach * .6), near = b.rail ? 24 : b.heat ? Math.min(3, reach * .25) : Math.min(7, reach * .25);
       if (d > far) { out.x = dx / d; out.z = dz / d; }
       else if (d < near) { out.x = -dx / d; out.z = -dz / d; }
@@ -907,7 +932,7 @@ function clashBullets(dt) {
       const l = cells.get(i * 8192 + j);
       if (!l) continue;
       for (const o of l) {
-        if (o.i <= b.i || o.owner === b.owner || o.dead || b.dead || b.fx || o.fx) continue;      // fire and ice spray passes through bullets (and they through it)
+        if (o.i <= b.i || o.owner === b.owner || o.dead || b.dead) continue;
         // closest approach during this frame (bullets are fast, so test the path, not just the end point)
         const vx = b.vx - o.vx, vz = b.vz - o.vz;
         const p0x = b.x - o.x - vx * dt, p0z = b.z - o.z - vz * dt;
@@ -1039,6 +1064,14 @@ function breathe(t, dt) {
     if (s.dead || !inCone(s.x, s.z, s.radius)) continue;
     hurtShape(s, dmg, t);
   }
+  // the breath also BREAKS enemy bullets (and spikes) inside the cone, but every point of bullet health it burns through costs some of the bar
+  for (const b of bullets) {
+    if (b.dead || b.owner === t || !inCone(b.x, b.z, b.r)) continue;
+    const take = Math.min(b.bh, t.heatBreak);
+    b.bh -= take;
+    if (b.bh <= 0) { b.dead = true; if (nearPlayer(b.x, b.z)) emit({ t: 'clash', x: b.x, z: b.z }); }
+    t.charge = Math.max(0, t.charge - take * HEAT.BREAK_COST);
+  }
 }
 function fireBeam(t) {
   const c = CLASSES[t.cls];
@@ -1088,7 +1121,7 @@ function fireOneBeam(t, c, o) {
       const b = h.b;
       if (b.dead) continue;
       const w = W;
-      W -= b.bh * RAIL.BULLET_DRAIN * Math.pow(RAIL.WALL_DECAY, crossed++); b.bh -= w;           // a bullet takes BULLET_DRAIN of its health off the beam, and each extra bullet in a crowd takes less (WALL_DECAY)
+      W -= b.bh * RAIL.BULLET_DRAIN * (b.spike ? RAIL.SPIKE_DRAIN : Math.pow(RAIL.WALL_DECAY, crossed++)); b.bh -= w;      // spikes are very tough, so they stop beams           // a bullet takes BULLET_DRAIN of its health off the beam, and each extra bullet in a crowd takes less (WALL_DECAY)
       if (b.bh <= 0) b.dead = true;
       if (nearPlayer(b.x, b.z)) emit({ t: 'clash', x: b.x, z: b.z });
       if (W <= 0) endLen = Math.max(0, h.a);                           // the beam ends at the bullet that stopped it
@@ -1229,6 +1262,7 @@ export function update(dt, inp) {
   const liveTanks = tanks.filter((t) => !t.dead);
   for (const b of bullets) {
     if (b.home > 0) steerBullet(b, dt, liveTanks);
+    if (b.spike) { const f = Math.exp(-b.drag * dt); b.vx *= f; b.vz *= f; if (b.owner.dead) { b.dead = true; continue; } }
     b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
     if (b.life <= 0 || Math.abs(b.x) > ARENA || Math.abs(b.z) > ARENA) { b.dead = true; if (b.life <= 0 && b.frag) burst(b); continue; }
     if (b.gamma > 0) {

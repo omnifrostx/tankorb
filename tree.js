@@ -47,7 +47,7 @@ export function buildTree(mk, H) {
     sp: { label: 'Spammer' },
     gt: { label: 'Spammer (Gatler)', alt: true },
     me: { label: 'Melee' },
-    sk: { label: 'Spiker' },
+    sk: { label: 'Spiker', spike: true },
     dr: { label: 'Drone' },
     sg: { label: 'Shotgun' },
     hv: { label: 'Heavy' },
@@ -89,6 +89,14 @@ export function buildTree(mk, H) {
     ['ultra', 'ULTRA', 130, ['twelveway'], 'sh', ring(16), {}],
     ['prime', 'Prime', 200, ['orbitronSr'], 'sh', ring(12), {}],
     ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), {}],
+
+    // ------------------------------------------------------------------ Spiker (shoots slow triangle spikes that stay on the field)
+    ['spiker', 'Spiker', 30, ['basic'], 'sk', [[0, 0]], {}],
+    ['doubleSpiker', 'Double Spiker', 42, ['spiker'], 'sk', ALT.barrels, { alt: true }],
+    ['triSpiker', 'Tri-Spiker', 42, ['spiker'], 'sk', fan(3, 40), {}],
+    ['allspiker', 'Allspiker', 60, ['triSpiker'], 'sk', ring(4), {}],
+    ['megaSpiker', 'Mega Spiker', 60, ['doubleSpiker'], 'sk', [[0, 0]], {}],
+    ['ultraspiker', 'Ultraspiker', 200, ['allspiker'], 'sk', ring(16), {}],
 
     // ------------------------------------------------------------------ Railgun
     ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],
@@ -213,12 +221,6 @@ export function buildTree(mk, H) {
     ['dozer', 'Dozer', 130, ['plower'], 'me', [[0, 0], rear], { quest: true }],
 
     // ------------------------------------------------------------------ Spiker
-    ['spiker', 'Spiker', 30, ['scout'], 'sk', [[0, 0]], {}],
-    ['doubleSpiker', 'Double Spiker', 42, ['spiker'], 'sk', ALT.barrels, { alt: true }],
-    ['triSpiker', 'Tri-Spiker', 42, ['spiker'], 'sk', fan(3, 40), {}],
-    ['allspiker', 'Allspiker', 60, ['triSpiker'], 'sk', ring(4), {}],
-    ['megaSpiker', 'Mega Spiker', 60, ['doubleSpiker'], 'sk', [[0, 0]], {}],
-    ['ultraspiker', 'Ultraspiker', 200, ['allspiker'], 'sk', ring(8), {}],
     ['corrupted', 'Corrupted', 110, ['hybrid'], 'sk', ring(6), {}],
     ['rangespiker', 'Rangespiker', 80, ['ace', 'shadow', 'spiker'], 'sk', [[0, 0]], {}],
     ['striker', 'Striker', 110, ['rangespiker'], 'sk', [[0, 0]], {}],
