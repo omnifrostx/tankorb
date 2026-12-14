@@ -65,8 +65,9 @@ export const RAIL = {
   BEAM_HALF: 1.25,      // half-width of the beam's hit area (thicker than before)
 };
 
-// Spikes (Spiker tanks): slow triangles that slide out a little and then stay until you hit your limit (the oldest one goes first).
-export const SPIKE = { LIMIT: 50, DRAG: 3.2, TOSS_PER: .5 };   // toss distance = class toss + TOSS_PER x Bullet Speed levels
+// Spikes (Spiker tanks): pointed spikes that are fired out FAST, spin, brake hard and then stay until you hit your limit (the oldest one goes first).
+// Launch speed = toss distance x DRAG, so a bigger DRAG means a harder, snappier launch that stops sooner (about 1 second).
+export const SPIKE = { LIMIT: 50, DRAG: 4.2, TOSS_PER: .6, SPIN: 40, MIN_REACH: .3, SIZE_NEAR: .65, SIZE_FAR: 1.5 };   // toss distance = class toss + TOSS_PER x Bullet Speed levels; SPIN = rad/s a fresh spike spins at (it fades with the drag)
 
 // Flame / Freezer heat bar (see recalc): a full bar is HEAT.SECONDS of nonstop fire, and Total Heat upgrades add PER_TOTAL seconds each.
 export const HEAT = {
@@ -597,21 +598,25 @@ export class Tank {
       const mx = this.px + sb * len + cb * off * sf, mz = this.pz + cb * len - sb * off * sf;
       for (let n = 0; n < c.pellets; n++) {
         if (bullets.length >= CFG.MAX_BULLETS) break;
-        let a, sp = c.spike ? (c.toss + SPIKE.TOSS_PER * statEff(this.upg.bspeed)) * SPIKE.DRAG : this.bspeed;   // a spike slides (toss) units out and stops
+        // a spike slides out and stops. Each one lands at a random share (SPIKE.MIN_REACH..1) of the max throw, so spikes fill rings all the way out,
+        // and the further a spike lands the bigger it is (small near the tank, big at the edge)
+        const reach = c.spike ? rand(SPIKE.MIN_REACH, 1) : 1;
+        const bsz = c.spike ? size * (SPIKE.SIZE_NEAR + (SPIKE.SIZE_FAR - SPIKE.SIZE_NEAR) * reach) : size;
+        let a, sp = c.spike ? (c.toss + SPIKE.TOSS_PER * statEff(this.upg.bspeed)) * SPIKE.DRAG * reach : this.bspeed;
         if (c.pellets > 1) {                       // shotgun: an even fan centred on the barrel, only a hair of jitter
           a = base + (n / (c.pellets - 1) * 2 - 1) * c.spread + rand(-.015, .015);
           sp *= rand(.95, 1.05);
         } else a = base + rand(-c.spread, c.spread);
         const nb = {
           id: ++bulletSeq, owner: this, x: mx, y: .6 * sf, z: mz, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp,
-          bh: this.bh, dpb: this.dmgPerBh, size, r: size / 2, life: c.spike ? Infinity : c.life,
+          bh: this.bh, dpb: this.dmgPerBh, size: bsz, r: bsz / 2, life: c.spike ? Infinity : c.life,
           // Gamma grows the hit radius over time. It changes area only, never bullet damage.
-          gamma: c.gamma, gammaMaxR: c.gamma > 0 ? 39 : size / 2,
+          gamma: c.gamma, gammaMaxR: c.gamma > 0 ? 39 : bsz / 2,
           gammaGrow: c.gamma > 0 ? (c.gamma * 6 / c.bspeed) : 0,
-          gammaStartR: size / 2, gammaElapsed: 0,
+          gammaStartR: bsz / 2, gammaElapsed: 0,
           gammaDuration: c.gamma > 0 ? Math.max(0, (54 - size / 2) / Math.max(c.gamma * 6 / c.bspeed, .0001)) : 0,
           dead: false, hex: this.bulletHex, i: 0, home: c.home, slow: c.slow, frag: c.frag, fx: c.spike ? 3 : c.fx, burn: c.burn, life0: c.spike ? 0 : c.life,
-          spike: !!c.spike, drag: SPIKE.DRAG, rot: a,
+          spike: !!c.spike, drag: SPIKE.DRAG, rot: c.spike ? rand(0, Math.PI * 2) : a, age: 0,
         };
         bullets.push(nb);
         if (nb.spike) this.trackSpike(c, nb);
@@ -1262,7 +1267,7 @@ export function update(dt, inp) {
   const liveTanks = tanks.filter((t) => !t.dead);
   for (const b of bullets) {
     if (b.home > 0) steerBullet(b, dt, liveTanks);
-    if (b.spike) { const f = Math.exp(-b.drag * dt); b.vx *= f; b.vz *= f; if (b.owner.dead) { b.dead = true; continue; } }
+    if (b.spike) { b.age += dt; const f = Math.exp(-b.drag * dt); b.vx *= f; b.vz *= f; if (b.owner.dead) { b.dead = true; continue; } }
     b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
     if (b.life <= 0 || Math.abs(b.x) > ARENA || Math.abs(b.z) > ARENA) { b.dead = true; if (b.life <= 0 && b.frag) burst(b); continue; }
     if (b.gamma > 0) {

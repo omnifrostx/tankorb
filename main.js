@@ -307,8 +307,8 @@ function updateBreath(dt) {
   for (const m of [flameMesh, iceMesh]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
 
-// Spikes: flat triangles that point the way they were thrown and then just sit there
-const spikeMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(.5, .5, .3, 3), new THREE.MeshLambertMaterial({ color: 0xffffff }), CFG.MAX_BULLETS);
+// Spikes: sharp 3-sided pyramids (a triangle from above, a real point from the side). They spin while they shoot out, then stand where they stopped.
+const spikeMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(.5, 1.5, 3, 1).translate(0, .75, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), CFG.MAX_BULLETS);
 spikeMesh.frustumCulled = false;
 spikeMesh.count = 0;
 spikeMesh.setColorAt(0, new THREE.Color(0xffffff));
@@ -323,9 +323,11 @@ function syncBullets() {
     dummy.position.set(b.x, b.y, b.z);
     dummy.rotation.set(0, 0, 0);
     if (b.fx === 3) {                                  // a spike
-      dummy.position.y = .25;
-      dummy.rotation.set(0, b.rot || 0, 0);
-      dummy.scale.set(b.size * 1.5, 1, b.size * 1.5);
+      const age = b.born !== undefined ? (now - b.born) / 1000 : (b.age || 0);          // online spikes are timed here, offline ones count their own age
+      const spin = L.SPIKE.SPIN * (1 - Math.exp(-L.SPIKE.DRAG * age)) / L.SPIKE.DRAG;     // spins hard at launch and settles as the spike brakes
+      dummy.position.y = .02;
+      dummy.rotation.set(0, (b.rot || 0) + spin, 0);
+      dummy.scale.set(b.size * 1.5, b.size * 1.25, b.size * 1.5);
       dummy.updateMatrix();
       spikeMesh.setMatrixAt(sp, dummy.matrix);
       tmpColor.setHex(b.hex).multiplyScalar(.85);
@@ -538,6 +540,12 @@ const mat = (hex) => {
   if (!m) { m = new THREE.MeshLambertMaterial({ color: hex }); matCache.set(hex, m); }
   return m;
 };
+const spikeMatCache = new Map();
+const spikeMat = (v) => {                       // flat-shaded grey metal so every face of a spike catches the light differently
+  let m = spikeMatCache.get(v);
+  if (!m) { m = new THREE.MeshLambertMaterial({ color: L.hsv(220, .08, v), flatShading: true }); spikeMatCache.set(v, m); }
+  return m;
+};
 const geoCache = new Map();
 const geo = (key, make) => {
   let g = geoCache.get(key);
@@ -586,6 +594,17 @@ function buildBarrels(v, t) {
     const tipGeo = geo(`t${ww}|${ln}`, () => new THREE.CylinderGeometry(ww * .64, ww * .64, .3, 12).rotateX(Math.PI / 2).translate(0, 0, .35 + ln - .15));
     const arm = new THREE.Group();
     arm.rotation.y = ang * Math.PI / 180;
+    if (c.spike) {                              // spike launcher: tapered port + the next spike sticking out of the muzzle
+      const portGeo = geo(`sp${ww}|${ln}`, () => new THREE.CylinderGeometry(ww * .78, ww * .46, ln * .8, 10).rotateX(Math.PI / 2).translate(0, 0, .35 + ln * .4));
+      const loadGeo = geo(`sl${ww}`, () => new THREE.ConeGeometry(ww * .62, ww * 2.1, 3, 1).rotateX(Math.PI / 2).translate(0, 0, ww * 1.05));
+      const port = new THREE.Mesh(portGeo, mat(L.hsv(0, 0, .17)));
+      const load = new THREE.Mesh(loadGeo, spikeMat(.8));
+      port.position.x = load.position.x = off;
+      load.position.z = .35 + ln * .62;
+      arm.add(port, load);
+      v.pivot.add(arm);
+      continue;
+    }
     const barrel = new THREE.Mesh(barrelGeo, mat(L.hsv(0, 0, .17)));
     const tip = new THREE.Mesh(tipGeo, mat(L.hsv(0, 0, .42)));
     barrel.position.x = tip.position.x = off;
@@ -609,15 +628,22 @@ function buildBarrels(v, t) {
       v.orbs.push(orb); v.lasers.push(laser);
     }
   }
-  const spikeGeo = geo('spike', () => new THREE.BoxGeometry(.8, .5, .8));
+  // body spikes: sharp pyramids pointing straight out of the rim (longer and brighter on Spiker tanks)
+  const sl = c.spike ? 1.5 : 1;
+  const spikeGeo = geo('bodySpike' + sl, () => new THREE.ConeGeometry(c.spike ? .34 : .3, sl, 4, 1).rotateX(Math.PI / 2).translate(0, 0, sl / 2));
   for (let i = 0; i < c.spikes; i++) {
     const arm = new THREE.Group();
     arm.rotation.y = (i / c.spikes) * Math.PI * 2;
-    const spike = new THREE.Mesh(spikeGeo, mat(L.hsv(0, 0, .3)));
-    spike.position.z = 1.2;
-    spike.rotation.y = Math.PI / 4;
+    const spike = new THREE.Mesh(spikeGeo, spikeMat(c.spike ? .62 : .42));
+    spike.position.z = .95;
+    spike.rotation.z = Math.PI / 4;
     arm.add(spike);
     v.spikes.add(arm);
+  }
+  if (t.cls === 'ultraspiker') {                 // no armour: a glowing core sits open on top, the spikes only float around it
+    const core = new THREE.Mesh(geo('usCore', () => new THREE.CylinderGeometry(.42, .42, .12, 20)), new THREE.MeshBasicMaterial({ color: 0xff4a3a }));
+    core.position.y = .36;
+    v.pivot.add(core);
   }
 }
 
@@ -1272,7 +1298,7 @@ const UPG_TIPS_FREEZER = {
   bhealth: 'Total cold: a bigger bar, so you can keep firing for longer before running dry.',
 };
 const UPG_TIPS_SPIKER = {
-  bspeed: 'Spike throw: how far your spikes slide out before they stop (they never fly, they stay put).',
+  bspeed: 'Spike throw: how far your spikes slide out before they stop (they shoot out fast, spin, then stay put).',
   bhealth: 'Spike health: tougher spikes survive more hits, block bullets and railgun beams for longer, and hit harder when something touches them.',
 };
 const UPG_TIPS_KIND = { melee: UPG_TIPS_MELEE, rail: UPG_TIPS_RAIL, flame: UPG_TIPS_FLAME, freezer: UPG_TIPS_FREEZER, spiker: UPG_TIPS_SPIKER };
@@ -1318,14 +1344,23 @@ function drawTankIcon(cv, key) {
   ctx.clearRect(0, 0, W, W);
   for (let i = 0; i < c.spikes; i++) {                                // rammer spikes
     ctx.save(); ctx.translate(cx, cy); ctx.rotate((i / c.spikes) * Math.PI * 2); ctx.translate(0, -1.3 * S); ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#4d4d58'; ctx.fillRect(-.42 * S, -.42 * S, .84 * S, .84 * S); ctx.restore();
+    const sl = (c.spike ? 1.5 : 1) * S, sw = (c.spike ? .34 : .3) * S;       // a pointed spike: base on the rim, tip pointing out
+    ctx.rotate(-Math.PI / 4); ctx.fillStyle = c.spike ? '#9a9aa8' : '#6a6a76';
+    ctx.beginPath(); ctx.moveTo(-sw * 1.3, .25 * S); ctx.lineTo(sw * 1.3, .25 * S); ctx.lineTo(0, -sl * .75); ctx.closePath(); ctx.fill();
+    ctx.restore();
   }
   for (const bd of c.barrels) {                                       // barrels point up
     const off = bd[0], ang = bd[1];
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang * Math.PI / 180);
     const w = c.bw * (bd[3] || 1) * S, l = c.bl * S, y0 = -(.35 * S + l);
-    ctx.fillStyle = '#2b2b33'; ctx.fillRect(off * S - w / 2, y0, w, l);
-    ctx.fillStyle = '#6b6b78'; ctx.fillRect(off * S - w * .64, y0, w * 1.28, .3 * S);
+    if (c.spike) {                                                    // tapered launcher with a spike poking out
+      const x = off * S, yb = -.35 * S, yt = y0 + l * .2;
+      ctx.fillStyle = '#2b2b33'; ctx.beginPath(); ctx.moveTo(x - w * .39, yb); ctx.lineTo(x + w * .39, yb); ctx.lineTo(x + w * .23, yt); ctx.lineTo(x - w * .23, yt); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#c9c9d6'; ctx.beginPath(); ctx.moveTo(x - w * .31, yt + .1 * S); ctx.lineTo(x + w * .31, yt + .1 * S); ctx.lineTo(x, yt - w * 1.05); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillStyle = '#2b2b33'; ctx.fillRect(off * S - w / 2, y0, w, l);
+      ctx.fillStyle = '#6b6b78'; ctx.fillRect(off * S - w * .64, y0, w * 1.28, .3 * S);
+    }
     ctx.restore();
   }
   disc(cx, cy, 1.175 * S, body(.5));
@@ -1345,7 +1380,7 @@ const idxFrom = (k) => (CLASSES[k].from || []).filter(idxVisible);
 const idxInto = (k) => CLASSES[k].nxt.filter(idxVisible);
 function idxSpecial(c) {
   const out = [];
-  if (c.spike) out.push(`throws slow triangle spikes that stay on the field (up to ${c.spikeMax || 50})`);
+  if (c.spike) out.push(`fires sharp spikes that shoot out fast, spin, and then stay on the field (up to ${c.spikeMax || 50})`);
   if (c.rail) out.push(c.barrels.length > 1 ? `railgun: ${c.barrels.length} beams per shot, charges up before firing` : 'railgun beam, charges up before firing');
   if (c.heat) out.push(c.heat === 'fire' ? 'breathes a cone of flame (burns, breaks bullets), heat bar: runs dry, refills when you stop' : 'breathes a cone of frost (slows, breaks bullets), heat bar: runs dry, refills when you stop');
   if (c.home > 0) out.push('shots steer at enemies (drone stand-in)');
