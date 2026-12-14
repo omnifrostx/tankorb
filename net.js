@@ -294,6 +294,7 @@ export function tick(dt, inp) {
 
 // ---- things you ask the server to do ----
 export const upgrade = (k) => send({ t: 'up', k });
+export const upgradeMax = (k) => send({ t: 'upmax', k });
 export const evolve = (c) => send({ t: 'evo', c });
 export const buyCap = (k) => send({ t: 'cap', k });
 export const reset = () => send({ t: 'reset' });

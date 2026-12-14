@@ -246,6 +246,7 @@ function onMessage(c, text) {
     }
     case 'view': c.view = num(m.r, L.CFG.RENDER_MIN, L.CFG.RENDER_MAX, VIEW); break;
     case 'up': if (!t.dead && L.UPGRADES.includes(m.k)) t.upgrade(m.k); break;
+    case 'upmax': if (!t.dead && L.UPGRADES.includes(m.k)) t.maxUpgrade(m.k); break;       // MAX button: all points into one stat
     case 'cap': if (L.UPGRADES.includes(m.k)) t.buyCap(m.k); break;                // spend shards to raise a stat's cap
     case 'evo': if (!t.dead && typeof m.c === 'string' && t.evolveOptions().includes(m.c)) t.evolve(m.c); break;
     case 'reset': if (!t.dead) t.resetBuild(); break;

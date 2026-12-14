@@ -560,6 +560,12 @@ export class Tank {
     }
     return false;
   }
+  // put every point you have into one stat, up to its cap (what is unlocked for you) or until you run out of points
+  maxUpgrade(key) {
+    let n = 0;
+    while (this.upgrade(key)) n++;
+    return n;
+  }
   // spend shards to raise one stat's cap by 1 (12 -> 19)
   buyCap(key) {
     if (this.dead || !(key in this.caps)) return false;

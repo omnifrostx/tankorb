@@ -1031,6 +1031,13 @@ function doUpgrade(k) {
   Snd.upgrade();
 }
 
+// MAX button: every point into one stat, up to the cap you have unlocked
+function doUpgradeMax(k) {
+  if (player.dead || !player.maxUpgrade(k)) return;
+  if (Net.state.online) Net.upgradeMax(k);
+  Snd.upgrade();
+}
+
 let connecting = false, awaitSpawn = false, awaitT = 0;
 function startGame(name, mode) {
   if (mode === 'online' && !TESTING_MODE) return void startOnline(name);
@@ -1320,6 +1327,7 @@ $('admPtsBtn').addEventListener('click', () => { if (admDo('pts', { n: $('admPts
 $('admBypass').addEventListener('change', () => { const on = $('admBypass').checked; if (Net.state.online) Net.admin('bypass', { on }); else player.bypass = on; cache.delete('upg'); });
 $('admGod').addEventListener('change', () => { const on = $('admGod').checked && Acc.can('god'); if (Net.state.online) Net.admin('god', { on }); else player.god = on; });
 const botStats = () => Object.fromEntries(L.UPGRADES.map((k, i) => [k, $('admBu' + i).value]));      // '' = not set
+$('admCopyStats').addEventListener('click', () => { L.UPGRADES.forEach((k, i) => { $('admBu' + i).value = player.upg[k]; }); });      // fill the bot stat boxes with your own build
 $('admSpawn').addEventListener('click', () => {
   const stats = botStats();
   if (admDo('spawn', { count: $('admBotCount').value, xp: $('admBotXp').value, cls: admSel.value, stats }, () => L.adminSpawnBots($('admBotCount').value, $('admBotXp').value, admSel.value, undefined, stats))) Snd.upgrade();
@@ -1386,8 +1394,14 @@ const upgRows = UPGRADES.map((k, i) => {
   const cnt = document.createElement('span'); cnt.className = 'cnt'; pipBox.appendChild(cnt);
   b.appendChild(kb); b.appendChild(nm); b.appendChild(pipBox);
   b.addEventListener('click', () => { if (phase === 'playing') doUpgrade(k); b.blur(); });
-  upgList.appendChild(b);
-  return { b, nm, pips, cnt, k };
+  const mx = document.createElement('button');
+  mx.type = 'button'; mx.className = 'maxBtn'; mx.textContent = 'MAX';
+  mx.title = 'Put all your upgrade points into this stat, up to the limit you have unlocked.';
+  mx.addEventListener('click', () => { if (phase === 'playing') doUpgradeMax(k); mx.blur(); });
+  const wrap = document.createElement('div'); wrap.className = 'upgRow';
+  wrap.appendChild(b); wrap.appendChild(mx);
+  upgList.appendChild(wrap);
+  return { b, mx, nm, pips, cnt, k };
 });
 
 // ---- shard shop: raise one stat's cap by 1 (12 -> 19) ----
@@ -1673,7 +1687,7 @@ function updateHUD() {
       r.nm.textContent = L.upgradeName(i, p.kind);
       r.b.title = (UPG_TIPS_KIND[p.kind] && UPG_TIPS_KIND[p.kind][k]) || UPG_TIPS[k];
       const cap = capOf(k);
-      r.b.disabled = p.points === 0 || v >= cap;
+      r.b.disabled = r.mx.disabled = p.points === 0 || v >= cap;
       r.pips.forEach((el, n) => { el.classList.toggle('on', n < v); el.style.display = n >= MAX_UPG && n >= Math.max(cap, v) ? 'none' : ''; });   // pips past 12 show once unlocked
       r.cnt.textContent = v > MAX_UPG ? String(v) : '';
       const cr = capRows[i], cost = L.capCost(p.caps[k]);
