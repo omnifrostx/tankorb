@@ -27,7 +27,7 @@
 //  CHANGE a tank   - structure (level, parents, barrels, type) here; strength in tanks-config.js.
 //  Server and players must all use the SAME tree.js and tanks-config.js (the server refuses players whose tree differs, so refresh after changing it).
 export const DISABLED = [
-  // 'scatter',        <- example: removes Scatter; Grapeshot would then evolve from Fiveway
+  // 'scatter',        <- example: removes Scatter; Shower would then evolve from Fiveway
 ];
 
 // Tanks marked  quest: true  below are the ones that are earned through quests in the original game.
@@ -77,7 +77,7 @@ export function buildTree(mk, H) {
     ['orbitronJr', 'Orbitron Jr', 60, ['apex'], 'sh', [[0, 0], [0, 120], [0, -120]], {}],
     ['rocket', 'Rocket', 60, ['guardian'], 'sh', [[0, 0]], {}],
     ['scatter', 'Scatter', 60, ['fiveway'], 'sh', fan(7, 120), {}],
-    ['grapeshot', 'Grapeshot', 80, ['scatter'], 'sh', fan(9, 150), {}],
+    ['grapeshot', 'Shower', 80, ['scatter'], 'sh', fan(9, 150), {}],
     ['orbitron', 'Orbitron', 80, ['orbitronJr'], 'sh', ring(6), {}],
     ['phoenix', 'Phoenix', 80, ['rocket'], 'sh', [[0, 0], [0, 24], [0, -24]], {}],
     ['quad', 'Quad', 80, ['triple'], 'sh', ring(4), {}],
@@ -89,6 +89,9 @@ export function buildTree(mk, H) {
     ['ultra', 'ULTRA', 130, ['twelveway'], 'sh', ring(16), {}],
     ['prime', 'Prime', 200, ['orbitronSr'], 'sh', ring(12), {}],
     ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), {}],
+
+    // ------------------------------------------------------------------ Spammer: Super (fires rippling WAVES of bullets, see `wave` in tanks-config.js)
+    ['super', 'Super', 200, ['grapeshot'], 'sp', fan(9, 140), {}],
 
     // ------------------------------------------------------------------ Spiker (shoots slow triangle spikes that stay on the field)
     ['spiker', 'Spiker', 30, ['basic'], 'sk', [[0, 0]], {}],
@@ -197,7 +200,6 @@ export function buildTree(mk, H) {
     ['cyborg', 'Cyborg', 130, ['hiGunner'], 'sp', row(6, .4), { alt: true }],
     ['hydrastorm', 'Hydrastorm', 130, ['hyperstorm'], 'sp', ring(8), { quest: true }],
     ['volt', 'Volt', 130, ['dualPhoenix'], 'sp', [[-.6, 0], [.6, 0], [0, 0]], {}],
-    ['super', 'Super', 200, ['grapeshot'], 'sp', ring(12), {}],
 
     // ------------------------------------------------------------------ Spammer + Gatler
     ['gatler', 'Gatler', 60, ['gunner'], 'gt', row(4, .4), { quest: true }],

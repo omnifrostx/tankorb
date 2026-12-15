@@ -10,6 +10,7 @@
 //   body      ramming (contact) damage multiplier           bw, bl   barrel width / length (looks only)
 //   spikes    number of body spikes (looks only)
 //   spiker tanks: dmg = how hard ONE spike hits whatever touches it, pen = spike health (who wins when a spike meets a bullet; damage does not depend on it)
+//   wave tanks (Super): wave = { arcs: how many arcs per shot, base: bullets in the first arc, step: extra bullets per later arc, span: half-angle of the arcs in radians, gap: seconds between arcs }
 //   spikes tanks: toss (how far a spike slides out at 0 Bullet Speed; each Bullet Speed upgrade adds a bit), spikeMax (how many you can have out)
 //   specials: beamMult / beamPen (beam penetration multiplier, default 1) / beamWide / meleeResist / beamPct (railguns; beamPct = share of the target's MAX health each beam also takes), slow (seconds a hit slows),
 //             burn (seconds a hit burns), home (bullet steering), range + cone (Flame / Freezer: how far the breath reaches and its half-angle in radians;
@@ -34,7 +35,7 @@ export const TANK_CONFIG = {
   orbitronJr: { reload: 0.978, dmg: 1.402, bspeed: 1, bsize: 0.878, pen: 1.362, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.55, bl: 1.6 },   // Orbitron Jr, level 60
   rocket: { reload: 0.85, dmg: 3.011, bspeed: 1.15, bsize: 1.35, pen: 2.108, life: 2.1, spread: 0.03, pellets: 1, recoil: 2, hp: 1, speed: 1, size: 1, body: 1, bw: 0.8, bl: 1.6 },   // Rocket, level 60
   scatter: { reload: 1.036, dmg: 1.24, bspeed: 1, bsize: 0.835, pen: 1.426, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.048, body: 1, bw: 0.55, bl: 1.6 },   // Scatter, level 60
-  grapeshot: { reload: 1.064, dmg: 1.302, bspeed: 1, bsize: 0.814, pen: 1.597, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.064, body: 1, bw: 0.55, bl: 1.6 },   // Grapeshot, level 80
+  grapeshot: { reload: 1.064, dmg: 1.302, bspeed: 1, bsize: 0.814, pen: 1.597, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.064, body: 1, bw: 0.55, bl: 1.6 },   // Shower (was Grapeshot), level 80
   orbitron: { reload: 1.021, dmg: 1.418, bspeed: 1, bsize: 0.846, pen: 1.544, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.04, body: 1, bw: 0.55, bl: 1.6 },   // Orbitron, level 80
   phoenix: { reload: 1, dmg: 2.575, bspeed: 1, bsize: 1.2, pen: 2.694, life: 2.1, spread: 0.03, pellets: 1, recoil: 2, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.55, bl: 1.6 },   // Phoenix, level 80
   quad: { reload: 0.993, dmg: 1.508, bspeed: 1, bsize: 0.868, pen: 1.509, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.024, body: 1, bw: 0.55, bl: 1.6 },   // Quad, level 80
@@ -117,7 +118,7 @@ export const TANK_CONFIG = {
   cyborg: { reload: 0.1, dmg: 0.875, bspeed: 1.05, bsize: 0.7, pen: 0.933, life: 2.2, spread: 0.07, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1, body: 1, bw: 0.9, bl: 1.3 },   // Cyborg, level 130
   hydrastorm: { reload: 0.22, dmg: 0.703, bspeed: 1.05, bsize: 0.641, pen: 1.012, life: 2.2, spread: 0.07, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.056, body: 1, bw: 0.9, bl: 1.3 },   // Hydrastorm, level 130
   volt: { reload: 0.15, dmg: 0.818, bspeed: 1.05, bsize: 0.683, pen: 0.956, life: 2.2, spread: 0.1, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.9, bl: 1.3 },   // Volt, level 130
-  super: { reload: 0.2, dmg: 0.809, bspeed: 1.05, bsize: 0.608, pen: 1.321, life: 2.2, spread: 0.07, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.25, body: 1, bw: 0.9, bl: 1.3 },   // Super, level 200
+  super: { reload: 1.7, dmg: 0.6, bspeed: 1, bsize: 0.7, pen: 0.7, life: 2.1, spread: 0, pellets: 1, recoil: 0.15, hp: 1, speed: 1, size: 1.25, body: 1, bw: 0.5, bl: 0.9, wave: { arcs: 5, base: 5, step: 2, span: 0.85, gap: 0.11 } },   // Super, level 200
   gatler: { reload: 0.14, dmg: 0.63, bspeed: 1.1, bsize: 0.62, pen: 0.77, life: 1.8, spread: 0.06, pellets: 1, recoil: 0.1, hp: 1, speed: 1, size: 1, body: 1, bw: 0.5, bl: 1.8 },   // Gatler, level 60
   minigun: { reload: 0.12, dmg: 0.7, bspeed: 1.1, bsize: 0.62, pen: 0.843, life: 1.8, spread: 0.06, pellets: 1, recoil: 0.1, hp: 1, speed: 1, size: 1, body: 1, bw: 0.5, bl: 1.8 },   // Minigun, level 80
   chaingun: { reload: 0.07, dmg: 0.875, bspeed: 1.1, bsize: 0.62, pen: 1.027, life: 1.8, spread: 0.06, pellets: 1, recoil: 0.1, hp: 1, speed: 1, size: 1, body: 1, bw: 0.5, bl: 1.8 },   // Chaingun, level 130

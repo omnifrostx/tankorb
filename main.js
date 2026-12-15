@@ -1533,6 +1533,7 @@ const idxFrom = (k) => (CLASSES[k].from || []).filter(idxVisible);
 const idxInto = (k) => CLASSES[k].nxt.filter(idxVisible);
 function idxSpecial(c) {
   const out = [];
+  if (c.wave) out.push(`fires rippling waves: ${c.wave.arcs} arcs of bullets, each one wider than the last`);
   if (c.spike) out.push(`fires sharp spikes that shoot out fast, spin, and then stay on the field (up to ${c.spikeMax || 50})`);
   if (c.rail) out.push(c.barrels.length > 1 ? `railgun: ${c.barrels.length} beams per shot, charges up before firing` : 'railgun beam, charges up before firing');
   if (c.heat) out.push(c.heat === 'fire' ? 'breathes a cone of flame (burns, breaks bullets), heat bar: runs dry, refills when you stop' : 'breathes a cone of frost (slows, breaks bullets), heat bar: runs dry, refills when you stop');

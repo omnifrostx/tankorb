@@ -601,6 +601,11 @@ export class Tank {
     if (this.cool > 0 || this.dead || !this.barrels.length) return;
     const c = CLASSES[this.cls];
     this.cool = this.reload;
+    if (c.wave) {                                                      // Super: queue a wave of arcs (waveTick fires them one after another)
+      const q = this.waveQ || (this.waveQ = []);
+      for (let k = 0; k < c.wave.arcs; k++) q.push({ aim: this.aim, k, wait: k * c.wave.gap });
+      return;
+    }
     let fired = this.barrels;
     if (c.alt) { fired = [this.barrels[this.bi % this.barrels.length]]; this.bi++; }
     const sf = this.sizeF, size = (.55 * sf + .25) * c.bsize, len = this.muzzleLen * sf;
@@ -1031,6 +1036,36 @@ function beamReach(t, o) {
   for (let d = 2; d <= len; d += 2) if (touchesWall(o.x0 + o.sx * d, o.z0 + o.cz * d, .35)) return Math.max(0, d - 2);
   return len;
 }
+// Wave tanks (Super): each arc is a fan of bullets; later arcs are wider and hold more bullets, and they leave one after another, so the shot ripples outward.
+function waveTick(t, dt) {
+  const q = t.waveQ;
+  if (!q || !q.length) return;
+  const c = CLASSES[t.cls], w = c.wave;
+  if (!w || t.dead) { q.length = 0; return; }
+  for (const a of q) a.wait -= dt;
+  while (q.length && q[0].wait <= 0) fireArc(t, c, w, q.shift());
+}
+function fireArc(t, c, w, arc) {
+  const sf = t.sizeF, size = (.55 * sf + .25) * c.bsize, len = t.muzzleLen * sf;
+  const sb = Math.sin(arc.aim), cb = Math.cos(arc.aim);
+  const mx = t.px + sb * len, mz = t.pz + cb * len;
+  const N = w.base + arc.k * w.step;
+  for (let n = 0; n < N; n++) {
+    if (bullets.length >= CFG.MAX_BULLETS) break;
+    const a = arc.aim + (N > 1 ? (n / (N - 1) * 2 - 1) * w.span : 0);
+    bullets.push({
+      id: ++bulletSeq, owner: t, x: mx, y: .6 * sf, z: mz, vx: Math.sin(a) * t.bspeed, vz: Math.cos(a) * t.bspeed,
+      bh: t.bh, dpb: t.dmgPerBh, size, r: size / 2, life: c.life,
+      gamma: 0, gammaMaxR: size / 2, gammaGrow: 0, gammaStartR: size / 2, gammaElapsed: 0, gammaDuration: 0,
+      dead: false, hex: t.bulletHex, i: 0, home: c.home, slow: c.slow, frag: c.frag, fx: c.fx, burn: c.burn, life0: c.life,
+      spike: false, drag: SPIKE.DRAG, rot: a, age: 0,
+    });
+  }
+  const rc = c.recoil * (t.isPlayer ? 1 : .35);
+  t.vx -= sb * rc; t.vz -= cb * rc;
+  if (t.isPlayer || nearPlayer(t.px, t.pz)) emit({ t: 'shot', x: t.px, z: t.pz, src: t.id, heavy: false, rapid: false });
+}
+
 function railTick(t, dt) {
   t.charge = Math.min(1, t.charge + t.railRegen * dt);                  // the bar refills ALL the time, from the moment anything is drained
   const ready = t.cool <= 0 && t.charge >= t.railCost - 1e-6;
@@ -1211,6 +1246,7 @@ export function update(dt, inp) {
       if (ci.shooting || (t === player && G.auto)) t.shoot();
     } else { botThink(t, dt, botMove); mx = botMove.x; mz = botMove.z; }
     if (t.rail) railTick(t, dt); else if (t.heat) heatTick(t, dt);
+    if (t.waveQ && t.waveQ.length) waveTick(t, dt);
     stepMove(t, mx, mz, dt);
     if (!t.isPlayer) {                                               // bots that stop making progress pick a new destination
       t.stuckT -= dt;
