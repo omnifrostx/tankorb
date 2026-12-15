@@ -463,20 +463,20 @@ export class Tank {
   recalc() {
     const ru = this.upg, c = CLASSES[this.cls], lv = this.level;
     const u = { health: statEff(ru.health), damage: statEff(ru.damage), bspeed: statEff(ru.bspeed), reload: statEff(ru.reload), move: statEff(ru.move), bhealth: statEff(ru.bhealth) };   // global nerf + slow scaling past 12
-    this.sizeF = (1 + 1.2 * (1 - Math.exp(-(lv - 1) / 70))) * c.size;      // grows, then levels off
+    this.sizeF = (1 + 1.2 * (1 - Math.exp(-(Math.min(lv, 60) - 1) / 70))) * c.size;      // grows, then levels off
     this.radius = 1.15 * this.sizeF;
     this.maxHp = HP.BASE * (1 + HP.MAX_BONUS * u.health / statEff(ABS_MAX_UPG)) * c.hp;   // 200 at 0 Health, ~700 at 19; only the Health stat and the class decide this: levels do NOT add health
     // Bullet health drives BOTH clashes and damage: a bullet deals (its current health) x dmgPerBh.
     // Upgrading Bullet Health therefore multiplies damage; the Damage stat and levels only scale it gently.
-    const bhFactor = (6 + 3 * (c.heat ? 0 : u.bhealth) + .05 * (lv - 1)) / 6;      // (heat tanks spend that stat on Total Heat instead)
+    const bhFactor = (6 + 3 * (c.heat ? 0 : u.bhealth)) / 6;      // (heat tanks spend that stat on Total Heat instead)
     this.bh = 6 * c.pen * bhFactor;
-    this.dmgPerBh = (5 + .8 * u.damage) * (1 + .002 * (lv - 1)) * c.dmg / (6 * c.pen) * (c.spike ? SPIKE.DAMAGE_MULT : 1);
+    this.dmgPerBh = (5 + .8 * u.damage) * c.dmg / (6 * c.pen) * (c.spike ? SPIKE.DAMAGE_MULT : 1);
     this.bspeed = (24 + 3 * u.bspeed) * c.bspeed;
     this.reload = Math.max(.045, .55 * Math.pow(.88, u.reload) * c.reload);
     this.speed = Math.max(8, 13.5 + .9 * u.move) * c.speed;       // levels do NOT slow you down
     // Melee tanks (no barrels): the Damage stat becomes Body Damage and the Bullet Health stat becomes Health Regen.
     this.melee = c.barrels.length === 0;
-    this.bodyDmg = 10 * c.body * (this.melee ? (1 + .16 * u.damage) * (1 + .002 * (lv - 1)) : 1);
+    this.bodyDmg = 10 * c.body * (this.melee ? (1 + .16 * u.damage) : 1);
     const rg = this.melee ? u.bhealth : 0;                         // regen points (only melee tanks can spend them)
     this.regen = Math.min(.4, .01 + .008 * rg);                    // share of max health healed per second (was a flat 3%)
     this.regenDelay = Math.max(1.5, 6 - .25 * rg);                 // seconds without damage before healing starts (was 5)
@@ -486,7 +486,7 @@ export class Tank {
     this.heatBreak = HEAT.BREAK_LIMIT * (1 + c.lvl / 100);  // decides how the upgrade rows are named
     // Flame / Freezer: the bar is how long you can fire. Total Heat (Cold) = seconds of nonstop fire from a full bar; Charge Rate = fire rate AND how fast the bar refills.
     this.breathRange = (c.range || 0) * (1 + .06 * u.bspeed);                       // Flame Range / Freeze Range upgrades
-    this.heatSeconds = HEAT.SECONDS + HEAT.PER_TOTAL * u.bhealth;
+    this.heatSeconds = (HEAT.SECONDS + HEAT.PER_TOTAL * u.bhealth) * (c.heatMult || 1);
     this.heatRegen = HEAT.REGEN_BASE + HEAT.REGEN_PER * u.reload;
     // Railgun: Charge Speed (reload stat) = cheaper shots, a shorter charge-up, a shorter wait between shots, and a faster-refilling bar.
     const cs = Math.min(1, u.reload / MAX_UPG);
@@ -1139,7 +1139,7 @@ function fireOneBeam(t, c, o) {
     if (Math.abs(rx * cz - rz * sx) <= o.radius + half) hits.push({ a: along, o });
   }
   hits.sort((p, q) => p.a - q.a);
-  const W0 = Math.max(1, t.beamPower * RAIL.PEN_MULT);
+  const W0 = Math.max(1, t.beamPower * RAIL.PEN_MULT * (c.beamPen || 1));
   let W = W0, endLen = len, crossed = 0;
   for (const h of hits) {
     if (W <= 0) break;
