@@ -115,6 +115,25 @@ export function buildTree(mk, H) {
     ['tripleFlame', 'Triple Flame', 60, ['doubleFlame'], 'fl', fan(3, 30), {}],
     ['megaFlame', 'Mega Flame', 80, ['tripleFlame'], 'fl', [[0, 0]], {}],
     ['flareback', 'Flareback', 110, ['megaFlame'], 'fl', [[0, 0], rear], {}],
+
+    // ------------------------------------------------------------------ Sniper
+    // Every sniper has a long barrel; what sets them apart is the barrel's length/width (tanks-config.js: bw, bl) and the barrel layout here.
+    // A barrel written [offset, angle, 0, 0.6] is drawn 0.6x as thick as the tank's normal barrel (looks only).
+    ['scout', 'Scout', 15, ['basic'], 'sn', [[0, 0]], {}],
+    ['hitman', 'Hitman', 30, ['scout'], 'sn', [[0, 0]], {}],
+    ['ace', 'Ace', 42, ['hitman'], 'sn', [[0, 0]], { tags: ['Binoculars'] }],
+    ['shadow', 'Shadow', 42, ['hitman'], 'sn', [[0, 0]], { tags: ['Cloak'] }],
+    ['intruder', 'Intruder', 80, ['shadow'], 'sn', [[0, 0]], { tags: ['Cloak'] }],
+    ['mammoth', 'Mammoth', 80, ['ace', 'shadow'], 'sn', [[0, 0]], {}],
+    ['watcher', 'Watcher', 80, ['ace'], 'sn', [[0, 0]], { tags: ['Binoculars'] }],
+    ['agent', 'Agent', 110, ['watcher'], 'sn', [[0, 0]], { tags: ['Binoculars'], quest: true }],
+    ['elite', 'Elite', 110, ['intruder'], 'sn', [[0, 0]], { tags: ['Hunter'], quest: true }],
+    ['helix', 'Helix', 110, ['watcher', 'intruder'], 'sn', [[-.45, 0, 0, .8], [.45, 0, 0, .8]], { alt: true }],
+    ['hypershot', 'Hypershot', 110, ['watcher', 'intruder'], 'sn', [[0, 0]], { quest: true }],
+    ['suppressor', 'Suppressor', 110, ['watcher', 'intruder'], 'sn', [[0, 0]], { tags: ['Sniper'] }],
+    ['compensator', 'Compensator', 130, ['suppressor'], 'sn', [[0, 0], [-.6, 0, 0, .6], [.6, 0, 0, .6]], { tags: ['Sentry', 'Sniper'], quest: true }],
+    ['doomshot', 'Doomshot', 130, ['hypershot'], 'sn', [[0, 0]], { quest: true }],
+    ['gamma', 'Gamma', 150, ['watcher', 'intruder'], 'sn', [[0, 0]], {}],
   ];
 
   // ------------------------------------------------------------------ SHELF: tanks that are turned OFF
@@ -149,23 +168,6 @@ export function buildTree(mk, H) {
     ['overload', 'Overload', 130, ['trilord'], 'sh', ring(8), {}],
     ['hover', 'Hover', 110, ['orbitron'], 'sh', [[0, 0], rear], {}],
     ['epsilon', 'Epsilon', 130, ['grapeshot'], 'sh', ring(10), {}],
-
-    // ------------------------------------------------------------------ Sniper
-    ['scout', 'Scout', 15, ['basic'], 'sn', [[0, 0]], {}],
-    ['hitman', 'Hitman', 30, ['scout'], 'sn', [[0, 0]], {}],
-    ['ace', 'Ace', 42, ['hitman'], 'sn', [[0, 0]], { tags: ['Binoculars'] }],
-    ['shadow', 'Shadow', 42, ['hitman'], 'sn', [[0, 0]], { tags: ['Cloak'] }],
-    ['intruder', 'Intruder', 80, ['shadow'], 'sn', [[0, 0]], { tags: ['Cloak'] }],
-    ['mammoth', 'Mammoth', 80, ['ace', 'shadow'], 'sn', [[0, 0]], {}],
-    ['watcher', 'Watcher', 80, ['ace'], 'sn', [[0, 0]], { tags: ['Binoculars'] }],
-    ['agent', 'Agent', 110, ['watcher'], 'sn', [[0, 0]], { tags: ['Binoculars'], quest: true }],
-    ['elite', 'Elite', 110, ['intruder'], 'sn', [[0, 0]], { tags: ['Hunter'], quest: true }],
-    ['helix', 'Helix', 110, ['watcher', 'intruder'], 'sn', ALT.barrels, { alt: true }],
-    ['hypershot', 'Hypershot', 110, ['watcher', 'intruder'], 'sn', [[0, 0]], { quest: true }],
-    ['suppressor', 'Suppressor', 110, ['watcher', 'intruder'], 'sn', [[0, 0]], { tags: ['Sniper'] }],
-    ['compensator', 'Compensator', 130, ['suppressor'], 'sn', [[0, 0], [0, 6], [0, -6]], { tags: ['Sentry', 'Sniper'], quest: true }],
-    ['doomshot', 'Doomshot', 130, ['hypershot'], 'sn', [[0, 0]], { quest: true }],
-    ['gamma', 'Gamma', 150, ['watcher', 'intruder'], 'sn', [[0, 0]], {}],
 
     // ------------------------------------------------------------------ Spammer
     ['spammer', 'Spammer', 15, ['basic'], 'sp', [[0, 0]], {}],

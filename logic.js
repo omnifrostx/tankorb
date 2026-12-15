@@ -45,6 +45,11 @@ export const SOFT_SLOPE = .15;      // levels above MAX_UPG only count this much
 // What an upgrade level is worth in the stat formulas. 1..12 count fully; each level past 12 adds only SOFT_SLOPE of one.
 // Past ABS_MAX_UPG nobody gets there with shards: only admins using "bypass the limit" (and bots they spawn), so those count in full.
 export const statEff = (n) => (n <= MAX_UPG ? n : n <= ABS_MAX_UPG ? MAX_UPG + (n - MAX_UPG) * SOFT_SLOPE : MAX_UPG + (ABS_MAX_UPG - MAX_UPG) * SOFT_SLOPE + (n - ABS_MAX_UPG)) * STAT_GAIN;
+// ---- HEALTH: every tank has HP.BASE health with 0 Health upgrades (times its class `hp` in tanks-config.js, 1 for everyone but the railguns) ----
+// Health upgrades add up to MAX_BONUS x the base at a full 19 (statEff curve, so 1-12 give almost all of it): 200 -> ~700.
+// DMG_MULT multiplies all damage dealt to TANKS (shapes are unaffected). 1 = damage numbers exactly as written in tanks-config.js, so
+// fights are longer now that tanks have 200 health instead of 60. Set it to 200 / 60 to get the old fight length back.
+export const HP = { BASE: 200, MAX_BONUS: 2.5, DMG_MULT: 1 };
 // ---- shards: the currency that raises a stat's cap ----
 export const CAP_COSTS = [20, 35, 60, 100, 160, 250, 400];     // shards to raise a stat's cap 12->13, 13->14, ... 18->19
 export const capCost = (cap) => (cap >= MAX_UPG && cap < ABS_MAX_UPG ? CAP_COSTS[cap - MAX_UPG] : 0);
@@ -460,7 +465,7 @@ export class Tank {
     const u = { health: statEff(ru.health), damage: statEff(ru.damage), bspeed: statEff(ru.bspeed), reload: statEff(ru.reload), move: statEff(ru.move), bhealth: statEff(ru.bhealth) };   // global nerf + slow scaling past 12
     this.sizeF = (1 + 1.2 * (1 - Math.exp(-(lv - 1) / 70))) * c.size;      // grows, then levels off
     this.radius = 1.15 * this.sizeF;
-    this.maxHp = (60 + 18 * u.health) * c.hp;                      // only the Health stat and the class decide this: levels do NOT add health
+    this.maxHp = HP.BASE * (1 + HP.MAX_BONUS * u.health / statEff(ABS_MAX_UPG)) * c.hp;   // 200 at 0 Health, ~700 at 19; only the Health stat and the class decide this: levels do NOT add health
     // Bullet health drives BOTH clashes and damage: a bullet deals (its current health) x dmgPerBh.
     // Upgrading Bullet Health therefore multiplies damage; the Damage stat and levels only scale it gently.
     const bhFactor = (6 + 3 * (c.heat ? 0 : u.bhealth) + .05 * (lv - 1)) / 6;      // (heat tanks spend that stat on Total Heat instead)
@@ -638,7 +643,7 @@ export class Tank {
   }
 }
 
-function hurtTank(t, amt, attacker) {
+function hurtTank(t, amt, attacker, rawAmt = 0) {          // amt is scaled by HP.DMG_MULT; rawAmt (a share of max health) is not
   if (t.dead) return;
   // Spawn protection is mutual: protected tanks cannot hurt other tanks, and cannot be hurt.
   if (t.shieldUntil > G.t || (attacker && attacker.shieldUntil > G.t)) return false;
@@ -649,7 +654,7 @@ function hurtTank(t, amt, attacker) {
     if (attacker.isPlayer) attacker.combatUntil = G.t + CFG.COMBAT_TIME;
   }
   if (t.god) return false;
-  t.hp -= amt; t.lastHit = G.t;
+  t.hp -= amt * HP.DMG_MULT + rawAmt; t.lastHit = G.t;
   if (t.hp <= 0) killTank(t, attacker);
   return true;
 }
@@ -1156,7 +1161,7 @@ function fireOneBeam(t, c, o) {
     const pen = o.melee ? c.meleeResist : Math.min(1.2, Math.max(.5, Math.pow(t.beamPower / Math.max(1, o.bh), .6)));
     // on top of the flat damage, every beam also takes a share of the target's MAX health (beamPct), so a railgun stays dangerous against the huge late-tree tanks
     const pct = (c.beamPct || 0) * kk * (1 + .03 * statEff(t.upg.bhealth)) * o.maxHp * (o.melee ? c.meleeResist : 1);
-    hurtTank(o, (dmg * pen + pct) * k, t);
+    hurtTank(o, dmg * pen * k, t, pct * k);
     o.vx += sx * .8 * k; o.vz += cz * .8 * k;
     emit({ t: 'hit', x: o.px, z: o.pz, src: o.id });
   }

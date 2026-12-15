@@ -9,7 +9,7 @@
 //    gently pulled back if the server disagrees
 //  - shapes drift and spin locally between the occasional updates the server sends
 import * as L from './logic.js';
-import { PROTOCOL, INPUT_HZ, fingerprint } from './protocol.js';
+import { PROTOCOL, INPUT_HZ, TICK_HZ, SNAP_EVERY, fingerprint } from './protocol.js';
 
 const { G, tanks, bullets, loaded, player, CLASS_KEYS, UPGRADES } = L;
 
@@ -30,6 +30,7 @@ const bstatic = new Map();       // bullet id -> { hex, y } (sent once)
 const smap = new Map();          // shape id -> shape
 
 // ---- a short history of (time, x, z, angle) so things can be drawn between two snapshots ----
+const SNAP_MS = 1000 * SNAP_EVERY / TICK_HZ;        // the server sends a snapshot this often (50 ms)
 class Track {
   constructor() { this.s = []; }
   push(at, x, z, a) { this.s.push({ at, x, z, a }); if (this.s.length > 8) this.s.shift(); }
@@ -47,7 +48,9 @@ class Track {
           out.a = p.a + d * f;
           return true;
         }
-        const dt = Math.max(1, q.at - p.at), t = Math.min(rt - q.at, cap);         // snapshot is late: coast a little, then hold
+        // Snapshot is late: coast a little, then hold. Packets can arrive in a burst (two snapshots a few ms apart), which would make
+        // the speed estimate 10-50x too big and fling everything far away for a frame, so the gap is never taken as less than the real send interval.
+        const dt = Math.max(SNAP_MS, q.at - p.at), t = Math.min(rt - q.at, cap);
         out.x = q.x + (q.x - p.x) / dt * t; out.z = q.z + (q.z - p.z) / dt * t; out.a = q.a;
         return true;
       }
