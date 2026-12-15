@@ -60,7 +60,7 @@ export const RAIL = {
   COST_START: 1 / 2,    // share of the bar one shot costs with no upgrades
   COST_MAX: 1 / 3.5,      // ...and with Charge Speed maxed: the bar holds 3 shots at best
   BULLET_DRAIN: .6,     // share of a bullet's health that comes off the beam when it crosses it (the bullet itself loses the beam's full power)
-  SPIKE_DRAIN: .3,       // a spike takes its full bullet health off the beam (and, with no crowd discount, a spike wall stops a beam dead)
+  SPIKE_DRAIN: .6,       // a spike takes its full bullet health off the beam (and, with no crowd discount, a spike wall stops a beam dead)
   WALL_DECAY: .55,       // a crowd of bullets (Ultra and other spray tanks): the 2nd bullet the beam crosses only takes this share of its health off the beam, the 3rd this squared, ... so a wall can slow a beam but not stop it forever
   PEN_MULT: 1.6,        // beam power vs bullets: Beam Power x this is what the beam has to burn through enemy bullets (see fireBeam)
   WIND_START: 1.8,      // seconds you must hold fire to charge up EVERY shot (even the first), with no upgrades
