@@ -45,7 +45,7 @@ export const TANK_CONFIG = {
   orchestra: { reload: 1.107, dmg: 1.504, bspeed: 1, bsize: 0.781, pen: 2.007, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 3.689, speed: 1, size: 1.088, body: 1, bw: 0.55, bl: 1.6 },   // Orchestra, level 130
   ultra: { reload: 1.164, dmg: 1.366, bspeed: 1, bsize: 0.738, pen: 2.093, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 3.879, speed: 1, size: 1.12, body: 1, bw: 0.55, bl: 1.6 },   // ULTRA, level 130
   prime: { reload: 1.107, dmg: 2.4, bspeed: 1, bsize: 0.781, pen: 3.033, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 7.8, speed: 1, size: 1.3, body: 1, bw: 0.55, bl: 1.6 },   // Prime, level 200
-  hyper: { reload: 1.278, dmg: 3.5, bspeed: 1, bsize: 0.75, pen: 4.2, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 13.2, speed: 1, size: 1.4, body: 1, bw: 0.55, bl: 1.6 },   // Hyper, level 300
+  hyper: { reload: 1.278, dmg: 3.5, bspeed: 1, bsize: 2.1, pen: 4.2, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 3.2, speed: 1, size: 1.4, body: 1, bw: 0.55, bl: 1.6 },   // Hyper, level 300
   railgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 1.417, speed: 0.95, size: 1.05, body: 0.5, bw: 0.55, bl: 2.7, beamMult: 20, meleeResist: 0.35, beamPct: 0.18 },   // Railgun, level 110
   doubleRailgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 1.742, speed: 0.95, size: 1.1, body: 0.5, bw: 0.6, bl: 2.7, beamMult: 14, meleeResist: 0.35, beamPct: 0.11 },   // Double Railgun, level 130
   tripleRailgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 2.6, speed: 0.95, size: 1.2, body: 0.5, bw: 0.6, bl: 2.7, beamMult: 9.5, meleeResist: 0.35, beamPct: 0.075 },   // Triple Railgun, level 200
@@ -64,7 +64,7 @@ export const TANK_CONFIG = {
   triSpiker: { reload: 1, dmg: 7.632, bspeed: 1, bsize: 1.25, pen: 4, life: 1, spread: 0.05, pellets: 1, recoil: 0.1, hp: 2.2, speed: 1.1, size: 1.016, body: 3, bw: 0.6, bl: 1.3, spikes: 7, toss: 7.5, spikeMax: 50 },   // Tri-Spiker, level 42
   allspiker: { reload: 1, dmg: 8.249, bspeed: 1, bsize: 1.25, pen: 4, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 3, speed: 1.1, size: 1.024, body: 4, bw: 0.6, bl: 1.3, spikes: 8, toss: 8.5, spikeMax: 50 },   // Allspiker, level 60
   megaSpiker: { reload: 1.3, dmg: 13.404, bspeed: 1, bsize: 2, pen: 6, life: 1, spread: 0.04, pellets: 1, recoil: 0.1, hp: 3.6, speed: 1.1, size: 1, body: 5, bw: 0.9, bl: 1.3, spikes: 10, toss: 9, spikeMax: 50 },   // Mega Spiker, level 60
-  ultraspiker: { reload: 1.35, dmg: 9.108, bspeed: 1, bsize: 1.4, pen: 3.8, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 3.4, speed: 1.1, size: 1.4, body: 5, bw: 0.6, bl: 1.3, spikes: 12, toss: 11, spikeMax: 80 },   // Ultraspiker, level 200
+  ultraspiker: { reload: 1.75, dmg: 2.108, bspeed: 1, bsize: 1.4, pen: 3.8, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 3.4, speed: 1.1, size: 1.4, body: 5, bw: 0.6, bl: 1.3, spikes: 12, toss: 11, spikeMax: 80 },   // Ultraspiker, level 200
 
   // ---- tanks that are NOT in the game right now (they sit on the SHELF in tree.js). Their numbers wait here, ready for when you move them back. ----
   seeker: { reload: 0.8, dmg: 1.375, bspeed: 1.5, bsize: 0.9, pen: 1.08, life: 2.8, spread: 0.01, pellets: 1, recoil: 0.25, hp: 1.5, speed: 1, size: 1, body: 1, bw: 0.55, bl: 1.6 },   // Seeker, level 30
