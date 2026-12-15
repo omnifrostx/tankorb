@@ -59,14 +59,14 @@ export const shardsForShape = (k) => (k >= 3 ? k - 2 : 0);                      
 export const RAIL = {
   COST_START: 1 / 2,    // share of the bar one shot costs with no upgrades
   COST_MAX: 1 / 3.5,      // ...and with Charge Speed maxed: the bar holds 3 shots at best
-  BULLET_DRAIN: .5,     // share of a bullet's health that comes off the beam when it crosses it (the bullet itself loses the beam's full power)
+  BULLET_DRAIN: .6,     // share of a bullet's health that comes off the beam when it crosses it (the bullet itself loses the beam's full power)
   SPIKE_DRAIN: .3,       // a spike takes its full bullet health off the beam (and, with no crowd discount, a spike wall stops a beam dead)
-  WALL_DECAY: .3,       // a crowd of bullets (Ultra and other spray tanks): the 2nd bullet the beam crosses only takes this share of its health off the beam, the 3rd this squared, ... so a wall can slow a beam but not stop it forever
+  WALL_DECAY: .55,       // a crowd of bullets (Ultra and other spray tanks): the 2nd bullet the beam crosses only takes this share of its health off the beam, the 3rd this squared, ... so a wall can slow a beam but not stop it forever
   PEN_MULT: 1.6,        // beam power vs bullets: Beam Power x this is what the beam has to burn through enemy bullets (see fireBeam)
   WIND_START: 1.8,      // seconds you must hold fire to charge up EVERY shot (even the first), with no upgrades
-  WIND_MAX: 1.1,         // ...and with Charge Speed maxed
+  WIND_MAX: 0.8,         // ...and with Charge Speed maxed
   CD_START: 1.5,        // seconds after a shot before the next charge-up can start
-  CD_MAX: 1.0,           // ...and with Charge Speed maxed (so about one shot every 1.5 s at best)
+  CD_MAX: 0.8,           // ...and with Charge Speed maxed (so about one shot every 1.5 s at best)
   REGEN_BASE: .12,      // bar refilled per second (1 = whole bar), starting the moment it is drained: no waiting...
   REGEN_MAX: .30,       // ...and this fast with Charge Speed maxed
   BEAM_HALF: 1.25,      // half-width of the beam's hit area (thicker than before)
