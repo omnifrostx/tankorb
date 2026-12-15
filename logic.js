@@ -62,7 +62,7 @@ export const RAIL = {
   BULLET_DRAIN: .6,     // share of a bullet's health that comes off the beam when it crosses it (the bullet itself loses the beam's full power)
   SPIKE_DRAIN: .6,       // a spike takes its full bullet health off the beam (and, with no crowd discount, a spike wall stops a beam dead)
   WALL_DECAY: .55,       // a crowd of bullets (Ultra and other spray tanks): the 2nd bullet the beam crosses only takes this share of its health off the beam, the 3rd this squared, ... so a wall can slow a beam but not stop it forever
-  PEN_MULT: 1.6,        // beam power vs bullets: Beam Power x this is what the beam has to burn through enemy bullets (see fireBeam)
+  PEN_MULT: 1.2,        // beam power vs bullets: Beam Power x this is what the beam has to burn through enemy bullets (see fireBeam)
   WIND_START: 1.8,      // seconds you must hold fire to charge up EVERY shot (even the first), with no upgrades
   WIND_MAX: 0.8,         // ...and with Charge Speed maxed
   CD_START: 1.5,        // seconds after a shot before the next charge-up can start
