@@ -887,7 +887,7 @@ function botThink(b, dt, out) {
     if (!b.barrels.length) { out.x = dx / d; out.z = dz / d; }      // rammers just charge
     else {
       // how far this tank's shots reach decides how close it wants to be (flamethrowers must get close, snipers stay back)
-      const reach = b.rail ? 70 : CLASSES[b.cls].spike ? 14 : b.heat ? Math.max(4, b.breathRange * .9) : Math.max(10, b.bspeed * (CLASSES[b.cls].life || 2) * .9);
+      const reach = b.rail ? 70 : CLASSES[b.cls].spike ? 30 : b.heat ? Math.max(4, b.breathRange * .9) : Math.max(10, b.bspeed * (CLASSES[b.cls].life || 2) * .9);
       const far = b.rail ? 38 : Math.min(16, reach * .6), near = b.rail ? 24 : b.heat ? Math.min(3, reach * .25) : Math.min(7, reach * .25);
       if (d > far) { out.x = dx / d; out.z = dz / d; }
       else if (d < near) { out.x = -dx / d; out.z = -dz / d; }
