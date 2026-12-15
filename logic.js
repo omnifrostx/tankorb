@@ -154,6 +154,8 @@ export const SHAPE_SPECS = [
 export const BOT_NAMES = ['Axiom', 'Blitz', 'Cobalt', 'Dune', 'Echo', 'Flux', 'Gizmo', 'Havoc',
   'Ion', 'Jinx', 'Kilo', 'Lumen', 'Moxie', 'Nova', 'Orbit', 'Pixel'];
 // { body, cap } - coloured body with a contrasting centre cap, like Roblox Tank Game
+// Tanks that only players can evolve into. Normal bots skip them; an admin can still spawn a bot as one.
+const BOT_BANNED = new Set(['super', 'hyper', 'ultraspiker']);
 export const CLASS_KEYS = Object.keys(CLASSES);   // the network protocol sends classes as indexes into this list
 export const PLAYER_STYLE = { body: [200, .50, .95], cap: [0, .80, .90] };
 export const BOT_STYLES = [
@@ -553,7 +555,13 @@ export class Tank {
         }
       }
     }
-    if (!this.isPlayer && !this.fixedClass) while (this.canEvolve()) this.evolve(pick(this.evolveOptions()));
+    if (!this.isPlayer && !this.fixedClass) {                          // bots never evolve into the player-only tanks (admin-spawned bots can still be given one)
+      for (;;) {
+        const opts = this.evolveOptions().filter((n) => !BOT_BANNED.has(n));
+        if (!opts.length) break;
+        this.evolve(pick(opts));
+      }
+    }
   }
   upgrade(key) {
     const cap = this.bypass ? this.bypassCap : this.caps[key];            // admin can lift the cap; everyone else needs shards to go past 12
@@ -635,7 +643,7 @@ export class Tank {
           gammaStartR: bsz / 2, gammaElapsed: 0,
           gammaDuration: c.gamma > 0 ? Math.max(0, (54 - size / 2) / Math.max(c.gamma * 6 / c.bspeed, .0001)) : 0,
           dead: false, hex: this.bulletHex, i: 0, home: c.home, slow: c.slow, frag: c.frag, fx: c.spike ? 3 : c.fx, burn: c.burn, life0: c.spike ? 0 : c.life,
-          spike: !!c.spike, drag: SPIKE.DRAG, rot: c.spike ? rand(0, Math.PI * 2) : a, age: 0,
+          spike: !!c.spike, drag: SPIKE.DRAG, rot: c.spike ? rand(0, Math.PI * 2) : a, age: 0, vs: c.bvis || 1,
         };
         bullets.push(nb);
         if (nb.spike) this.trackSpike(c, nb);
@@ -845,16 +853,45 @@ function lineClear(x1, z1, x2, z2) {
   return true;
 }
 const cand = [];
+// How far a bot notices (and starts fighting) another tank. Snipers see the furthest and open fire from far away.
+function botNotice(b) {
+  const c = CLASSES[b.cls];
+  if (c.fam === 'sn') return Math.min(150, Math.max(100, b.bspeed * (c.life || 2) * .85));
+  if (b.rail) return 110;
+  if (b.heat) return 70;
+  return 95;
+}
+// Spammers and tanks that shoot all the way round (Prime, Hyper, Ultraspiker, ...) never stop shooting, fight or no fight.
+const alwaysFireCache = new Map();
+function botAlwaysFires(cls) {
+  let r = alwaysFireCache.get(cls);
+  if (r === undefined) {
+    const c = CLASSES[cls];
+    r = false;
+    if (c && !c.rail && c.barrels && c.barrels.length) {
+      if (c.fam === 'sp' || c.fam === 'gt') r = true;
+      else if (c.barrels.length >= 4) {                          // biggest empty angle between neighbouring barrels
+        const a = c.barrels.map((b) => ((b[1] % 360) + 360) % 360).sort((p, q) => p - q);
+        let gap = 0;
+        for (let i = 0; i < a.length; i++) gap = Math.max(gap, (i + 1 < a.length ? a[i + 1] : a[0] + 360) - a[i]);
+        r = gap <= 100;
+      }
+    }
+    alwaysFireCache.set(cls, r);
+  }
+  return r;
+}
 function botThink(b, dt, out) {
   b.think -= dt;
   const tpos = (o) => (o instanceof Tank ? [o.px, o.pz] : [o.x, o.z]);
   if (b.think <= 0) {
     b.think = rand(.25, .6);
     cand.length = 0;
+    const notice = botNotice(b), pref = CLASSES[b.cls].fam === 'sn' ? .55 : .75;   // snipers go for tanks over shapes
     for (const o of tanks) {
-      if (o === b || (TESTING_MODE && o.isPlayer)) continue;
-      const d = Math.hypot(o.px - b.px, o.pz - b.pz) * .75;       // slightly prefer fights
-      if (d < 45) cand.push({ o, d });
+      if (o === b || o.dead || (TESTING_MODE && o.isPlayer)) continue;
+      const dist = Math.hypot(o.px - b.px, o.pz - b.pz);
+      if (dist < notice) cand.push({ o, d: dist * pref });         // slightly prefer fights
     }
     for (const s of shapesNear(b.px, b.pz, 40, nearBot)) {
       if (s.dead) continue;
@@ -871,10 +908,10 @@ function botThink(b, dt, out) {
     // and hit back at whoever just hurt us, even through a wall or from far away.
     const cur = b.target;
     let keep = null;
-    if (b.threat && !b.threat.dead && G.t < b.threatT && Math.hypot(b.threat.px - b.px, b.threat.pz - b.pz) < 90) keep = b.threat;
+    if (b.threat && !b.threat.dead && G.t < b.threatT && Math.hypot(b.threat.px - b.px, b.threat.pz - b.pz) < 160) keep = b.threat;
     else if (cur && !cur.dead) {
       const [cx, cz] = tpos(cur), cd = Math.hypot(cx - b.px, cz - b.pz);
-      if (cd < 55 && (cd * .75 <= bestD * 1.6 + 6 || !best) && (lineClear(b.px, b.pz, cx, cz) || cur instanceof Tank)) keep = cur;
+      if (cd < notice * 1.2 && (cd * pref <= bestD * 1.6 + 6 || !best) && (lineClear(b.px, b.pz, cx, cz) || cur instanceof Tank)) keep = cur;
     }
     b.target = keep || best;
     if (Math.random() < .3) b.strafe *= -1;
@@ -892,8 +929,12 @@ function botThink(b, dt, out) {
     if (!b.barrels.length) { out.x = dx / d; out.z = dz / d; }      // rammers just charge
     else {
       // how far this tank's shots reach decides how close it wants to be (flamethrowers must get close, snipers stay back)
-      const reach = b.rail ? 70 : CLASSES[b.cls].spike ? 30 : b.heat ? Math.max(4, b.breathRange * .9) : Math.max(10, b.bspeed * (CLASSES[b.cls].life || 2) * .9);
-      const far = b.rail ? 38 : Math.min(16, reach * .6), near = b.rail ? 24 : b.heat ? Math.min(3, reach * .25) : Math.min(7, reach * .25);
+      const sniper = CLASSES[b.cls].fam === 'sn';
+      let reach = b.rail ? 70 : CLASSES[b.cls].spike ? 30 : b.heat ? Math.max(4, b.breathRange * .9) : Math.max(10, b.bspeed * (CLASSES[b.cls].life || 2) * .9);
+      if (sniper) reach = botNotice(b);                            // snipers fire from as far as they can see you
+      // snipers hold a long distance: walk up to it, and back off when you get closer
+      const far = sniper ? reach * .72 : b.rail ? 38 : Math.min(16, reach * .6);
+      const near = sniper ? reach * .45 : b.rail ? 24 : b.heat ? Math.min(3, reach * .25) : Math.min(7, reach * .25);
       if (d > far) { out.x = dx / d; out.z = dz / d; }
       else if (d < near) { out.x = -dx / d; out.z = -dz / d; }
       else { out.x = (dz / d) * b.strafe; out.z = (-dx / d) * b.strafe; }
@@ -902,6 +943,10 @@ function botThink(b, dt, out) {
   } else if (b.wander) {
     const dx = b.wander.x - b.px, dz = b.wander.z - b.pz, d = Math.hypot(dx, dz);
     if (d > 2) { out.x = dx / d; out.z = dz / d; }
+  }
+  if (botAlwaysFires(b.cls)) {                                     // spammers / full-circle tanks: keep firing, in a fight or not
+    if (!(tg && !tg.dead)) b.aim += 1.5 * dt;                      // nobody to aim at: sweep round so the shots cover everything
+    b.shoot();
   }
 }
 
@@ -1377,7 +1422,7 @@ export function update(dt, inp) {
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
     if (!b.dead) bullets[w++] = b;
-    else if (nearPlayer(b.x, b.z)) emit({ t: 'bulletPop', x: b.x, y: b.y, z: b.z, size: b.size, hex: b.hex, spike: !!b.spike });
+    else if (nearPlayer(b.x, b.z)) emit({ t: 'bulletPop', x: b.x, y: b.y, z: b.z, size: b.size * (b.vs || 1), hex: b.hex, spike: !!b.spike });
   }
   bullets.length = w;
 

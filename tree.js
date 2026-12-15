@@ -5,7 +5,7 @@
 //   * family: the type of tank (sets its label and behaviour: see FAM). Types: sh shooter, sn sniper, sp spammer, gt gatler, me melee (no barrels),
 //             sk spiker, dr drone, sg shotgun, hv heavy, cl cluster, fr freezer, fl flame, rl railgun.
 //   * barrels: [sideways offset, angle in degrees] like in logic.js. A railgun barrel can also carry [offset, angle, beamHalfWidth, thickness].
-//   * flags: alt:true (barrels fire in turns), admin:true (staff only), quest:true (locked while QUEST_TANKS_OBTAINABLE is false),
+//   * flags: mythic:true (top-rarity tank: gets the red mythic card / icon; meant to come from chests), alt:true (barrels fire in turns), admin:true (staff only), quest:true (locked while QUEST_TANKS_OBTAINABLE is false),
 //            frag:{ n } (bullets burst into n fragments), tags:[...] (original abilities, kept for reference).
 //
 // NO NUMBERS HERE. How strong each tank is (reload, damage, health, speed, ...) lives in tanks-config.js, one line per tank.
@@ -88,10 +88,10 @@ export function buildTree(mk, H) {
     ['orchestra', 'Orchestra', 130, ['quad'], 'sh', groups(4, 3, .5), {}],
     ['ultra', 'ULTRA', 130, ['twelveway'], 'sh', ring(16), {}],
     ['prime', 'Prime', 200, ['orbitronSr'], 'sh', ring(12), {}],
-    ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), {}],
+    ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { alt: true }],   // fires ONE big ball at a time, cycling through its 24 cannons
 
     // ------------------------------------------------------------------ Spammer: Super (fires rippling WAVES of bullets, see `wave` in tanks-config.js)
-    ['super', 'Super', 200, ['grapeshot'], 'sp', fan(9, 140), {}],
+    ['super', 'Super', 200, ['grapeshot'], 'sp', fan(9, 140), { mythic: true }],
 
     // ------------------------------------------------------------------ Spiker (shoots slow triangle spikes that stay on the field)
     ['spiker', 'Spiker', 30, ['basic'], 'sk', [[0, 0]], {}],
@@ -99,7 +99,7 @@ export function buildTree(mk, H) {
     ['triSpiker', 'Tri-Spiker', 42, ['spiker'], 'sk', fan(3, 40), {}],
     ['allspiker', 'Allspiker', 60, ['triSpiker'], 'sk', ring(4), { spikeVariant: 'spike' }],
     ['megaSpiker', 'Mega Spiker', 60, ['doubleSpiker'], 'sk', [[0, 0]], {}],
-    ['ultraspiker', 'Ultraspiker', 200, ['allspiker'], 'sk', ring(16), { spikeVariant: 'mega' }],
+    ['ultraspiker', 'Ultraspiker', 200, ['allspiker'], 'sk', ring(16), { spikeVariant: 'mega', mythic: true }],
 
     // ------------------------------------------------------------------ Melee (Grinder path: no barrels, spinning blades, body damage)
     ['grinder', 'Grinder', 15, ['basic'], 'me', [], {}],

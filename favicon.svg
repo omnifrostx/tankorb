@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#2b3a66"/>
+      <stop offset="1" stop-color="#0f1426"/>
+    </radialGradient>
+    <radialGradient id="body" cx="38%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#7fd0ff"/>
+      <stop offset="0.55" stop-color="#2f97e8"/>
+      <stop offset="1" stop-color="#1b5fb0"/>
+    </radialGradient>
+    <linearGradient id="barrel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8d93a6"/>
+      <stop offset="1" stop-color="#3b4054"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- barrel (pointing up-right) -->
+  <g transform="rotate(45 25 40)">
+    <rect x="19" y="3" width="12" height="38" rx="2.5" fill="url(#barrel)" stroke="#1b1f33" stroke-width="2.4"/>
+    <rect x="17" y="3" width="16" height="9" rx="2.5" fill="#6a718a" stroke="#1b1f33" stroke-width="2.4"/>
+  </g>
+  <!-- tank body: outline, disc, cap -->
+  <circle cx="25" cy="40" r="17.5" fill="#102a52"/>
+  <circle cx="25" cy="40" r="15" fill="url(#body)"/>
+  <circle cx="25" cy="40" r="8.2" fill="#0f4d97"/>
+  <circle cx="25" cy="40" r="6.6" fill="#5fc0ff"/>
+  <ellipse cx="22.6" cy="37.4" rx="2.6" ry="1.8" transform="rotate(-35 22.6 37.4)" fill="#fff" opacity=".55"/>
+</svg>

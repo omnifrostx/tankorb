@@ -1,6 +1,7 @@
 // tanks-config.js - the NUMBERS for every tank. Edit a value here to rebalance that one tank; nothing else needs touching.
 // (tree.js decides WHO evolves from whom and how the barrels look; this file decides how strong each tank is.)
 //
+//   bvis      (optional) bullet LOOKS this many times bigger; hit size and damage are unchanged
 //   reload    time between shots (bigger = slower)          dmg      damage of each bullet
 //   bspeed    bullet speed                                  bsize    bullet size
 //   pen       bullet health: punches through / wins clashes life     seconds a bullet flies (range = speed x life)
@@ -46,7 +47,7 @@ export const TANK_CONFIG = {
   orchestra: { reload: 1.107, dmg: 1.504, bspeed: 1, bsize: 0.781, pen: 2.007, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.088, body: 1, bw: 0.55, bl: 1.6 },   // Orchestra, level 130
   ultra: { reload: 1.164, dmg: 1.366, bspeed: 1, bsize: 0.738, pen: 2.093, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 0.8, size: 1.12, body: 1, bw: 0.55, bl: 1.6 },   // ULTRA, level 130
   prime: { reload: 1.107, dmg: 2.4, bspeed: 1, bsize: 0.781, pen: 3.033, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.3, body: 1, bw: 0.55, bl: 1.6 },   // Prime, level 200
-  hyper: { reload: 1.778, dmg: 3.5, bspeed: 1, bsize: 1.7, pen: 2.8, life: 1.8, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 0.8, size: 1.4, body: 1, bw: 0.55, bl: 1.6 },   // Hyper, level 300
+  hyper: { reload: 1.778, dmg: 3.5, bspeed: 1, bsize: 1.7, bvis: 1.9, pen: 2.8, life: 1.8, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 0.8, size: 1.4, body: 1, bw: 0.55, bl: 1.6 },   // Hyper, level 300
   railgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 0.7, speed: 0.95, size: 1.05, body: 0.5, bw: 0.55, bl: 2.7, beamMult: 20, meleeResist: 0.35, beamPct: 0.18 },   // Railgun, level 110
   doubleRailgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 0.7, speed: 0.95, size: 1.1, body: 0.5, bw: 0.6, bl: 2.7, beamMult: 14, meleeResist: 0.35, beamPct: 0.11 },   // Double Railgun, level 130
   tripleRailgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 0.7, speed: 0.95, size: 1.2, body: 0.5, bw: 0.6, bl: 2.7, beamMult: 9.5, beamPen: 2, meleeResist: 0.55, beamPct: 0.075 },   // Triple Railgun, level 200

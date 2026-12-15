@@ -8,6 +8,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14182a">
 <title>Tank Orb</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="shortcut icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="description" content="Tank Orb: a 3D tank shooter. Shoot shapes, level up, evolve your tank.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -226,6 +230,15 @@
   .evo-card.locked .nm { color: var(--dim); }
   .evo-card.ready { border-color: var(--green); background: rgba(94, 226, 122, .16); box-shadow: 0 0 14px rgba(94, 226, 122, .35); }
   .evo-card.ready:hover { filter: brightness(1.12); transform: translateY(-2px); }
+  /* Mythic tanks (Super, Ultraspiker): red glowing card, bold outlined name */
+  .evo-card.mythic { background: linear-gradient(180deg, #5a0a10, #260407); border-color: #ff4a3d; box-shadow: 0 0 16px rgba(255, 60, 50, .55), inset 0 0 14px rgba(255, 70, 60, .25); animation: mythicPulse 2.4s ease-in-out infinite; }
+  .evo-card.mythic canvas { background: transparent; border-radius: 0; width: 104px; height: 104px; margin: -2px 0; }
+  .evo-card.mythic .rarity { font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #ffb3a8; text-shadow: 0 0 6px rgba(255, 80, 60, .9); }
+  .evo-card.mythic .nm { font-size: 20px; font-weight: 800; color: #fff; -webkit-text-stroke: 4px #2a0408; paint-order: stroke fill; text-shadow: 0 2px 0 #2a0408; letter-spacing: .5px; }
+  .evo-card.mythic.ready { border-color: #ff7a6b; background: linear-gradient(180deg, #7a0f16, #300509); }
+  .evo-card.mythic.locked canvas { filter: grayscale(.45) brightness(.8); }
+  .evo-card.mythic.locked .nm { color: #ffd2cc; }
+  @keyframes mythicPulse { 50% { box-shadow: 0 0 24px rgba(255, 80, 60, .8), inset 0 0 18px rgba(255, 90, 70, .35); } }
   .evo-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .evo-note { margin-top: 10px; font-size: 14px; color: var(--dim); }
 

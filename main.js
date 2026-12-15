@@ -370,7 +370,7 @@ function syncBullets() {
       m++;
       continue;
     }
-    dummy.scale.setScalar(b.size);
+    dummy.scale.setScalar(b.size * (b.vs || 1));
     dummy.updateMatrix();
     bulletMesh.setMatrixAt(n, dummy.matrix);
     tmpColor.setHex(b.hex);
@@ -1471,7 +1471,36 @@ const capRows = UPGRADES.map((k) => {
 
 // ---- tank pictures for the evolve cards: a top-down drawing built from the class data ----
 const hexCss = (h) => '#' + h.toString(16).padStart(6, '0');
+// Mythic tanks (flag `mythic` in tree.js) get a glossy red frame, a red dome and a blue scalloped ring with a cup for every barrel.
+function drawMythicIcon(cv, c) {
+  const ctx = cv.getContext('2d'), W = cv.width, cx = W / 2, cy = W / 2, S = W / 2 / 2.75;
+  ctx.clearRect(0, 0, W, W);
+  const frame = (inset) => { ctx.beginPath(); ctx.roundRect(inset, inset, W - inset * 2, W - inset * 2, W * .16); };
+  frame(W * .02);                                                      // red frame: dark outline, bright rim, deep red glow inside
+  const bg = ctx.createRadialGradient(cx, cy, W * .08, cx, cy, W * .72);
+  bg.addColorStop(0, '#e32b2b'); bg.addColorStop(.6, '#a3121a'); bg.addColorStop(1, '#5a070c');
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.lineWidth = W * .05; ctx.strokeStyle = '#2a0408'; ctx.stroke();
+  frame(W * .05); ctx.lineWidth = W * .025; ctx.strokeStyle = '#ff5a4d'; ctx.stroke();
+  const R = 1.62 * S, n = c.barrels.length, a0 = c.barrels.map((b) => b[1] * Math.PI / 180);
+  const circ = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; circ(cx + Math.sin(a) * R * .98, cy - Math.cos(a) * R * .98, .3 * S, '#3f78c9'); }   // scalloped rim
+  const ringG = ctx.createRadialGradient(cx - .5 * S, cy - .6 * S, .3 * S, cx, cy, R * 1.05);
+  ringG.addColorStop(0, '#8cc4ff'); ringG.addColorStop(1, '#2d66b8');
+  circ(cx, cy, R, ringG);
+  const cup = Math.min(.36, Math.PI * 1.05 * 1.62 / Math.max(n, 1) * .46);       // barrel cups sit on the rim, pointing the way each barrel points
+  for (const a of a0) {
+    const x = cx + Math.sin(a) * R * .97, y = cy - Math.cos(a) * R * .97;
+    circ(x, y, cup * S, '#2d66b8'); circ(x, y, cup * .82 * S, '#7fb4f3'); circ(x, y, cup * .6 * S, '#0d1a36');
+  }
+  circ(cx, cy + .06 * S, 1.2 * S, 'rgba(10,25,60,.55)');                // soft shadow under the dome
+  const dome = ctx.createRadialGradient(cx - .42 * S, cy - .5 * S, .1 * S, cx, cy, 1.18 * S);
+  dome.addColorStop(0, '#ff9a8a'); dome.addColorStop(.3, '#f02c26'); dome.addColorStop(.8, '#b3101a'); dome.addColorStop(1, '#770912');
+  circ(cx, cy, 1.1 * S, dome);
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(cx - .38 * S, cy - .48 * S, .34 * S, .2 * S, -.6, 0, Math.PI * 2); ctx.fill();   // gloss
+}
 function drawTankIcon(cv, key) {
+  if (CLASSES[key] && CLASSES[key].mythic) return drawMythicIcon(cv, CLASSES[key]);
   const ctx = cv.getContext('2d');
   const W = cv.width, cx = W / 2, cy = W / 2, S = W / 2 / 2.75;       // 2.75 world units fit from the centre to the edge
   const c = CLASSES[key], st = L.PLAYER_STYLE;
@@ -1673,7 +1702,7 @@ function renderEvoPanel() {
     const frac = clamp((p.level - cur.lvl) / Math.max(1, cl.lvl - cur.lvl), 0, 1);
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'evo-card ' + (isReady ? 'ready' : 'locked');
+    card.className = 'evo-card ' + (isReady ? 'ready' : 'locked') + (cl.mythic ? ' mythic' : '');
     card.title = cl.desc;
     const cv = document.createElement('canvas'); cv.width = cv.height = 96;
     drawTankIcon(cv, c);
@@ -1683,6 +1712,7 @@ function renderEvoPanel() {
     const bar = document.createElement('div'); bar.className = 'bar';
     const fill = document.createElement('i'); fill.style.width = (frac * 100).toFixed(0) + '%';
     bar.appendChild(fill); req.appendChild(lv); req.appendChild(bar);
+    if (cl.mythic) { const ry = document.createElement('div'); ry.className = 'rarity'; ry.textContent = 'MYTHIC'; card.appendChild(ry); }
     card.appendChild(cv); card.appendChild(nm); card.appendChild(req);
     if (isReady) {
       const go = document.createElement('div'); go.className = 'go';
