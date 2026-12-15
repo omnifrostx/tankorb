@@ -98,6 +98,19 @@ export function buildTree(mk, H) {
     ['megaSpiker', 'Mega Spiker', 60, ['doubleSpiker'], 'sk', [[0, 0]], {}],
     ['ultraspiker', 'Ultraspiker', 200, ['allspiker'], 'sk', ring(16), { spikeVariant: 'mega' }],
 
+    // ------------------------------------------------------------------ Melee (Grinder path: no barrels, spinning blades, body damage)
+    ['grinder', 'Grinder', 15, ['basic'], 'me', [], {}],
+    ['shredder', 'Shredder', 30, ['grinder'], 'me', [], {}],
+    ['fuse', 'Fuse', 42, ['shredder'], 'me', [], { tags: ['Cloak'] }],
+    ['sharp', 'Sharp', 42, ['shredder'], 'me', [], {}],
+    ['athena', 'Athena', 60, ['sharp', 'fuse'], 'me', [], {}],
+    ['ares', 'Ares', 80, ['athena'], 'me', [], {}],
+    ['apollo', 'Apollo', 110, ['ares'], 'me', [], {}],
+    ['megaShredder', 'Mega Shredder', 110, ['sharp'], 'me', [], {}],
+    ['shuriken', 'Shuriken', 110, ['fuse'], 'me', [], { tags: ['Ambush', 'Cloak'] }],
+    ['turbine', 'Turbine', 110, ['sharp', 'fuse'], 'me', [], {}],
+    ['artemis', 'Artemis', 130, ['apollo', 'athena'], 'me', [], {}],
+
     // ------------------------------------------------------------------ Railgun
     ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],
     ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[-.5, 0, .75], [.5, 0, .75]], {}],  // laid out like the Double tank; one beam per barrel: [offset, angle, beam half-width] (the beams overlap, so there are no gaps)
@@ -207,17 +220,6 @@ export function buildTree(mk, H) {
     ['turtle', 'Turtle', 150, ['dion'], 'sp', ring(4), {}],
 
     // ------------------------------------------------------------------ Melee
-    ['grinder', 'Grinder', 15, ['basic'], 'me', [], {}],
-    ['shredder', 'Shredder', 30, ['grinder'], 'me', [], {}],
-    ['fuse', 'Fuse', 42, ['shredder'], 'me', [], { tags: ['Cloak'] }],
-    ['sharp', 'Sharp', 42, ['shredder'], 'me', [], {}],
-    ['athena', 'Athena', 60, ['sharp', 'fuse'], 'me', [], {}],
-    ['ares', 'Ares', 80, ['athena'], 'me', [], { quest: true }],
-    ['apollo', 'Apollo', 110, ['ares'], 'me', [], {}],
-    ['megaShredder', 'Mega Shredder', 110, ['sharp'], 'me', [], {}],
-    ['shuriken', 'Shuriken', 110, ['fuse'], 'me', [], { tags: ['Ambush', 'Cloak'] }],
-    ['turbine', 'Turbine', 110, ['sharp', 'fuse'], 'me', [], {}],
-    ['artemis', 'Artemis', 130, ['apollo', 'athena'], 'me', [], {}],
     ['blizzard', 'Blizzard', 110, ['megaFreezer'], 'me', [], {}],
     ['plower', 'Plower', 80, ['rocket', 'sharp', 'fuse'], 'me', [[0, 0]], {}],
     ['dozer', 'Dozer', 130, ['plower'], 'me', [[0, 0], rear], { quest: true }],

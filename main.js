@@ -582,19 +582,46 @@ function addCyl(parent, r, h, seg, hex, x = 0, y = 0, z = 0) {
   return m;
 }
 
+// ---- melee (Grinder path) look: a dome on a hex plate, with blades around it. Everything around the dome spins. ----
+//   hex = radius of the hex plate (0 = none)   blades = how many   len = blade reach   w = blade width at the root   sweep = how far the tip curves   spin = turn speed
+const MELEE_LOOK = {
+  grinder:      { hex: 1.5, blades: 0 },
+  shredder:     { hex: 1.5, blades: 4, len: 1.7, w: .42, sweep: .25 },
+  fuse:         { hex: 0,   blades: 3, len: 1.9, w: .46, sweep: .35, spin: 3.2 },
+  sharp:        { hex: 1.5, blades: 5, len: 1.8, w: .4,  sweep: .25 },
+  athena:       { hex: 0,   blades: 6, len: 1.9, w: .4,  sweep: .3,  spin: 3.2 },
+  ares:         { hex: 0,   blades: 6, len: 2,   w: .46, sweep: .2 },
+  apollo:       { hex: 0,   blades: 7, len: 2.1, w: .44, sweep: .3,  spin: 3.6 },
+  megaShredder: { hex: 1.6, blades: 7, len: 1.9, w: .62, sweep: .15, spin: 1.8 },
+  shuriken:     { hex: 0,   blades: 4, len: 2.1, w: .75, sweep: .55, spin: 5 },
+  turbine:      { hex: 0,   blades: 6, len: 2.3, w: .36, sweep: .5,  spin: 4.5 },
+  artemis:      { hex: 0,   blades: 8, len: 2.3, w: .4,  sweep: .35, spin: 4 },
+};
+const meleeLook = (key, c) => ({ hex: 0, blades: Math.min(8, c.spikes || 0), len: 1.9, w: .4, sweep: .3, spin: 2.4, ...(MELEE_LOOK[key] || {}) });
+const BLADE_R0 = .55;                         // blades start under the dome
+
 function buildTankView(t) {
   const g = new THREE.Group();
   const { body, cap } = t.style;
   const B = (k) => L.hsv(body[0], body[1], body[2] * k);
   const C = (k) => L.hsv(cap[0], cap[1], cap[2] * k);
-  addCyl(g, 1.175, .35, 32, B(.5));          // dark underlay = outline
-  addCyl(g, .925, .6, 32, B(1));             // body disc
+  const base = new THREE.Group();            // the normal gun-tank body (hidden on melee tanks, which get a dome instead)
+  g.add(base);
+  addCyl(base, 1.175, .35, 32, B(.5));       // dark underlay = outline
+  addCyl(base, .925, .6, 32, B(1));          // body disc
   for (let i = 0; i < 14; i++) {             // scalloped rim
     const a = (i / 14) * Math.PI * 2;
-    addCyl(g, .31, .55, 10, B(.9), Math.cos(a) * .92, 0, Math.sin(a) * .92);
+    addCyl(base, .31, .55, 10, B(.9), Math.cos(a) * .92, 0, Math.sin(a) * .92);
   }
-  addCyl(g, .69, .7, 28, C(.6));             // cap collar
-  addCyl(g, .6, .85, 28, C(1));              // raised centre cap
+  addCyl(base, .69, .7, 28, C(.6));          // cap collar
+  addCyl(base, .6, .85, 28, C(1));           // raised centre cap
+  const dome = new THREE.Group();            // melee body: a smooth dome in the tank's colour
+  const domeMesh = new THREE.Mesh(geo('meleeDome', () => new THREE.SphereGeometry(1, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2)), mat(B(1)));
+  domeMesh.scale.set(.98, .78, .98); domeMesh.position.y = .3;
+  const domeRim = new THREE.Mesh(geo('meleeDomeRim', () => new THREE.CylinderGeometry(1.04, 1.1, .3, 36)), mat(B(.5)));
+  domeRim.position.y = .15;
+  dome.add(domeRim, domeMesh); dome.visible = false;
+  g.add(dome);
   const pivot = new THREE.Group();           // barrels rotate with this
   pivot.position.y = .55;
   g.add(pivot);
@@ -623,7 +650,7 @@ function buildTankView(t) {
   shieldLabel.visible = false;
   g.add(shieldLabel);
   scene.add(g);
-  return { g, pivot, spikes, shield, shieldMat, shieldRing, shieldLabel, shieldCtx, shieldTexture, shieldSecond: -1, ver: -1, spin: 0 };
+  return { g, base, dome, pivot, spikes, shield, shieldMat, shieldRing, shieldLabel, shieldCtx, shieldTexture, shieldSecond: -1, ver: -1, spin: 0 };
 }
 
 function buildBarrels(v, t) {
@@ -677,17 +704,42 @@ function buildBarrels(v, t) {
       v.orbs.push(orb); v.lasers.push(laser);
     }
   }
-  // Only true melee/rammer tanks get body spikes. Spiker-family tanks use their actual launchers,
-  // never decorative spikes scattered around the hull.
-  if (c.barrels.length === 0 && c.spikes > 0) {
-    const spikeGeo = geo('bodySpikeRammer', () => new THREE.ConeGeometry(.3, 1, 4, 1).rotateX(Math.PI / 2).translate(0, 0, .5));
-    for (let i = 0; i < c.spikes; i++) {
-      const arm = new THREE.Group();
-      arm.rotation.y = (i / c.spikes) * Math.PI * 2;
-      const spike = new THREE.Mesh(spikeGeo, spikeMat(.42));
-      spike.position.z = .95;
-      arm.add(spike);
-      v.spikes.add(arm);
+  // Melee tanks (no barrels): dome body, plus a hex plate and curved blades that spin around it.
+  const melee = c.barrels.length === 0;
+  v.base.visible = !melee;
+  v.dome.visible = melee;
+  v.spinSpeed = 2.4;
+  if (melee) {
+    const lk = meleeLook(t.cls, c);
+    v.spinSpeed = lk.spin;
+    const steel = L.hsv(222, .55, .55), steelDark = L.hsv(224, .7, .26);
+    if (lk.hex > 0) {                           // beveled hex plate: dark outer ring, lighter top
+      const h1 = new THREE.Mesh(geo(`hexA${lk.hex}`, () => new THREE.CylinderGeometry(lk.hex, lk.hex, .22, 6)), mat(steelDark));
+      h1.position.y = -.05;
+      const h2 = new THREE.Mesh(geo(`hexB${lk.hex}`, () => new THREE.CylinderGeometry(lk.hex * .86, lk.hex * .9, .3, 6)), mat(steel));
+      h2.position.y = .0;
+      v.spikes.add(h1, h2);
+    }
+    if (lk.blades > 0) {
+      const key = `blade${lk.len}|${lk.w}|${lk.sweep}`;
+      const bladeGeo = geo(key, () => {         // flat curved blade, root wide, tip pointed and swept sideways
+        const sh = new THREE.Shape(), r0 = BLADE_R0, e = lk.len, w = lk.w, sw = lk.sweep;
+        sh.moveTo(r0, w / 2);
+        sh.quadraticCurveTo(r0 + (e - r0) * .55, w * .5 + sw * .35, e, sw);
+        sh.quadraticCurveTo(r0 + (e - r0) * .5, -w * .55 + sw * .05, r0, -w / 2);
+        sh.closePath();
+        return new THREE.ExtrudeGeometry(sh, { depth: .16, bevelEnabled: false }).rotateX(-Math.PI / 2);
+      });
+      for (let i = 0; i < lk.blades; i++) {
+        const arm = new THREE.Group();
+        arm.rotation.y = (i / lk.blades) * Math.PI * 2;
+        const edge = new THREE.Mesh(bladeGeo, mat(steelDark));      // slightly bigger dark copy underneath = outline
+        edge.scale.set(1.04, 1, 1.28); edge.position.y = -.07;
+        const blade = new THREE.Mesh(bladeGeo, mat(steel));
+        blade.position.y = -.03;
+        arm.add(edge, blade);
+        v.spikes.add(arm);
+      }
     }
   }
 }
@@ -748,7 +800,7 @@ function syncTanks(dt) {
         }
       }
     }
-    if (v.spikes.children.length) { v.spin += dt * 2.4; v.spikes.rotation.y = v.spin; }
+    if (v.spikes.children.length) { v.spin += dt * (v.spinSpeed || 2.4); v.spikes.rotation.y = v.spin; }
   }
 }
 
@@ -1427,10 +1479,26 @@ function drawTankIcon(cv, key) {
   const cap = (k) => hexCss(L.hsv(st.cap[0], st.cap[1], st.cap[2] * k));
   const disc = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
   ctx.clearRect(0, 0, W, W);
-  if (c.barrels.length === 0) for (let i = 0; i < c.spikes; i++) {      // body spikes belong to rammer tanks only
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate((i / c.spikes) * Math.PI * 2); ctx.translate(0, -1.3 * S);
-    ctx.fillStyle = '#6a6a76'; ctx.beginPath(); ctx.moveTo(-.3 * S, .2 * S); ctx.lineTo(.3 * S, .2 * S); ctx.lineTo(0, -S); ctx.closePath(); ctx.fill();
+  if (c.barrels.length === 0) {                                       // melee: hex plate + curved blades, then the dome on top
+    const lk = meleeLook(key, c), steel = '#3b5b94', steelDark = '#1d3160';
+    ctx.save(); ctx.translate(cx, cy);
+    for (let i = 0; i < lk.blades; i++) {
+      ctx.save(); ctx.rotate(-Math.PI / 2 + (i / lk.blades) * Math.PI * 2);
+      const r0 = BLADE_R0 * S, e = lk.len * S, w = lk.w * S, sw = lk.sweep * S;
+      const path = () => { ctx.beginPath(); ctx.moveTo(r0, w / 2); ctx.quadraticCurveTo(r0 + (e - r0) * .55, w * .5 + sw * .35, e, sw); ctx.quadraticCurveTo(r0 + (e - r0) * .5, -w * .55 + sw * .05, r0, -w / 2); ctx.closePath(); };
+      path(); ctx.fillStyle = steel; ctx.fill(); ctx.lineWidth = Math.max(1, .09 * S); ctx.strokeStyle = steelDark; ctx.stroke();
+      ctx.restore();
+    }
+    if (lk.hex > 0) {
+      const hexPath = (r) => { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; ctx[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r * S, Math.sin(a) * r * S); } ctx.closePath(); };
+      hexPath(lk.hex); ctx.fillStyle = steelDark; ctx.fill();
+      hexPath(lk.hex * .86); ctx.fillStyle = steel; ctx.fill();
+    }
     ctx.restore();
+    disc(cx, cy, 1.04 * S, body(.5));
+    const gr = ctx.createRadialGradient(cx - .3 * S, cy - .3 * S, .1 * S, cx, cy, .98 * S);
+    gr.addColorStop(0, body(1.25)); gr.addColorStop(1, body(.85));
+    disc(cx, cy, .98 * S, gr);
   }
   for (const bd of c.barrels) {                                       // barrels point up
     const off = bd[0], ang = bd[1];
@@ -1472,7 +1540,8 @@ function idxSpecial(c) {
   if (c.slow > 0) out.push('slows what it hits');
   if (c.frag) out.push('bullets burst into fragments');
   if (c.pellets > 1) out.push(`${c.pellets} pellets per shot`);
-  if (c.spikes > 0) out.push(`${c.spikes} spikes`);
+  if (c.barrels.length === 0) { const lk = meleeLook(Object.keys(CLASSES).find((k) => CLASSES[k] === c) || '', c); out.push(lk.blades ? `${lk.blades} spinning blades` : 'spinning hex plate'); }
+  else if (c.spikes > 0) out.push(`${c.spikes} spikes`);
   return out;
 }
 // the list on the left (rebuilt each time the Index opens, so staff-only tanks only show for staff)

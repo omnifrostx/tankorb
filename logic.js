@@ -1252,10 +1252,7 @@ export function update(dt, inp) {
       if (Math.abs(dx) > m || Math.abs(dz) > m) continue;
       const d = Math.hypot(dx, dz) || .001;
       if (d < m) {
-        const nx = dx / d, nz = dz / d, push = m - d;
-        t.px += nx * push * .7; t.pz += nz * push * .7;
-        s.x -= nx * push * .3; s.z -= nz * push * .3; gridMoveIfNeeded(s); fixShapeAgainstWalls(s);
-        s.vx -= nx * 15 * dt; s.vz -= nz * 15 * dt;
+        // Shapes are soft: tanks drive straight through them (no pushing either way). Overlapping still grinds the shape and the shape still nips back.
         hurtShape(s, t.bodyDmg * dt, t);
         hurtTank(t, s.touch * dt, null);
         if (t.dead) break;

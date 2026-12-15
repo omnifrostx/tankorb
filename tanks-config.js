@@ -11,7 +11,7 @@
 //   spikes    number of body spikes (looks only)
 //   spiker tanks: dmg = how hard ONE spike hits whatever touches it, pen = spike health (who wins when a spike meets a bullet; damage does not depend on it)
 //   spikes tanks: toss (how far a spike slides out at 0 Bullet Speed; each Bullet Speed upgrade adds a bit), spikeMax (how many you can have out)
-//   specials: beamMult / beamWide / meleeResist / beamPct (railguns; beamPct = share of the target's MAX health each beam also takes), slow (seconds a hit slows),
+//   specials: beamMult / beamPen (beam penetration multiplier, default 1) / beamWide / meleeResist / beamPct (railguns; beamPct = share of the target's MAX health each beam also takes), slow (seconds a hit slows),
 //             burn (seconds a hit burns), home (bullet steering), range + cone (Flame / Freezer: how far the breath reaches and its half-angle in radians;
 //             their dmg and reload numbers set how hard it burns, and the Flame Range upgrade stretches range)
 //
@@ -48,7 +48,7 @@ export const TANK_CONFIG = {
   hyper: { reload: 1.778, dmg: 3.5, bspeed: 1, bsize: 1.7, pen: 2.8, life: 1.8, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 0.8, size: 1.4, body: 1, bw: 0.55, bl: 1.6 },   // Hyper, level 300
   railgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 0.7, speed: 0.95, size: 1.05, body: 0.5, bw: 0.55, bl: 2.7, beamMult: 20, meleeResist: 0.35, beamPct: 0.18 },   // Railgun, level 110
   doubleRailgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 0.7, speed: 0.95, size: 1.1, body: 0.5, bw: 0.6, bl: 2.7, beamMult: 14, meleeResist: 0.35, beamPct: 0.11 },   // Double Railgun, level 130
-  tripleRailgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 0.7, speed: 0.95, size: 1.2, body: 0.5, bw: 0.6, bl: 2.7, beamMult: 9.5, meleeResist: 0.55, beamPct: 0.075 },   // Triple Railgun, level 200
+  tripleRailgun: { reload: 1, dmg: 1, bspeed: 1.2, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 22, hp: 0.7, speed: 0.95, size: 1.2, body: 0.5, bw: 0.6, bl: 2.7, beamMult: 9.5, beamPen: 2, meleeResist: 0.55, beamPct: 0.075 },   // Triple Railgun, level 200
   freezer: { reload: 0.7, dmg: 3.819, bspeed: 1, bsize: 0.95, pen: 0.88, life: 2, spread: 0.03, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1, body: 1, bw: 0.7, bl: 1.6, slow: 1.2, range: 10, cone: 0.26 },   // Freezer, level 15
   doubleFreezer: { reload: 0.5, dmg: 2.695, bspeed: 1, bsize: 0.95, pen: 0.96, life: 2, spread: 0.03, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1, body: 1, bw: 0.7, bl: 1.6, slow: 1.2, range: 10.5, cone: 0.24 },   // Double Freezer, level 30
   tripleFreezer: { reload: 0.721, dmg: 3.767, bspeed: 1, bsize: 0.927, pen: 1.147, life: 2, spread: 0.03, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.7, bl: 1.6, slow: 1.4, range: 11, cone: 0.22 },   // Triple Freezer, level 60
@@ -88,21 +88,21 @@ export const TANK_CONFIG = {
   overload: { reload: 1.05, dmg: 1.673, bspeed: 1, bsize: 0.824, pen: 1.922, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.056, body: 4, bw: 0.55, bl: 1.6, spikes: 8 },   // Overload, level 130
   hover: { reload: 0.964, dmg: 1.852, bspeed: 1, bsize: 0.889, pen: 1.666, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1.5, size: 1.008, body: 3, bw: 0.55, bl: 1.6, spikes: 6 },   // Hover, level 110
   epsilon: { reload: 1.078, dmg: 1.584, bspeed: 1, bsize: 0.803, pen: 1.965, life: 2.1, spread: 0.03, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.3, body: 5, bw: 0.55, bl: 1.6, spikes: 10 },   // Epsilon, level 130
-  scout: { reload: 1.3, dmg: 1.912, bspeed: 1.7, bsize: 0.75, pen: 1.265, life: 3, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.5, bl: 2.5 },   // Scout, level 15
-  hitman: { reload: 1.4, dmg: 2.5, bspeed: 1.9, bsize: 0.75, pen: 1.38, life: 3.4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.5, bl: 2.7 },   // Hitman, level 30
-  ace: { reload: 1.5, dmg: 3.105, bspeed: 2.1, bsize: 0.75, pen: 1.472, life: 3.6, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.55, bl: 2.9 },   // Ace, level 42
-  shadow: { reload: 1, dmg: 2.16, bspeed: 1.9, bsize: 0.75, pen: 1.472, life: 3.4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 1.1, size: 1, body: 1, bw: 0.4, bl: 2.6 },   // Shadow, level 42
-  intruder: { reload: 0.9, dmg: 2.667, bspeed: 2.1, bsize: 0.75, pen: 1.763, life: 3.4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 1.15, size: 1, body: 1, bw: 0.4, bl: 2.8 },   // Intruder, level 80
-  mammoth: { reload: 2.2, dmg: 7, bspeed: 2.1, bsize: 1.3, pen: 3.067, life: 3.4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.9, bl: 2.8 },   // Mammoth, level 80
-  watcher: { reload: 1.6, dmg: 4.667, bspeed: 2.4, bsize: 0.75, pen: 1.763, life: 4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.5, bl: 3.2 },   // Watcher, level 80
-  agent: { reload: 1.4, dmg: 6.133, bspeed: 2.6, bsize: 0.75, pen: 1.993, life: 4.4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.45, bl: 3.4 },   // Agent, level 110
-  elite: { reload: 0.6, dmg: 3.258, bspeed: 2.3, bsize: 0.75, pen: 1.993, life: 3.4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.65, bl: 2.6 },   // Elite, level 110
-  helix: { reload: 0.9, dmg: 4.6, bspeed: 2.4, bsize: 0.75, pen: 1.993, life: 3.4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.5, bl: 2.8 },   // Helix, level 110
-  hypershot: { reload: 1.7, dmg: 6.9, bspeed: 2.8, bsize: 0.9, pen: 1.993, life: 3.4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.75, bl: 3.3 },   // Hypershot, level 110
-  suppressor: { reload: 0.45, dmg: 2.875, bspeed: 2.5, bsize: 0.75, pen: 1.993, life: 3.4, spread: 0.02, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.65, bl: 2.4 },   // Suppressor, level 110
-  compensator: { reload: 0.5, dmg: 3.333, bspeed: 2.6, bsize: 0.732, pen: 2.198, life: 3.4, spread: 0.02, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1.016, body: 1, bw: 0.55, bl: 2.7 },   // Compensator, level 130
-  doomshot: { reload: 2, dmg: 10.417, bspeed: 3, bsize: 1.2, pen: 3.733, life: 3.4, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 1.0, bl: 3.5 },   // Doomshot, level 130
-  gamma: { reload: 2.6, dmg: 13.5, bspeed: 3.2, bsize: 1.4, pen: 4.8, life: 5, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 1.1, bl: 3.8 },   // Gamma, level 150
+  scout: { reload: 1.755, dmg: 1.625, bspeed: 1.53, bsize: 0.75, pen: 1.265, life: 2.7, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.5, bl: 2.5 },   // Scout, level 15
+  hitman: { reload: 1.89, dmg: 2.125, bspeed: 1.71, bsize: 0.75, pen: 1.38, life: 3.06, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.5, bl: 2.7 },   // Hitman, level 30
+  ace: { reload: 2.025, dmg: 2.639, bspeed: 1.89, bsize: 0.75, pen: 1.472, life: 3.24, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.55, bl: 2.9 },   // Ace, level 42
+  shadow: { reload: 1.35, dmg: 1.836, bspeed: 1.71, bsize: 0.75, pen: 1.472, life: 3.06, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 1.1, size: 1, body: 1, bw: 0.4, bl: 2.6 },   // Shadow, level 42
+  intruder: { reload: 1.215, dmg: 2.267, bspeed: 1.89, bsize: 0.75, pen: 1.763, life: 3.06, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 1.15, size: 1, body: 1, bw: 0.4, bl: 2.8 },   // Intruder, level 80
+  mammoth: { reload: 2.97, dmg: 5.95, bspeed: 1.89, bsize: 1.3, pen: 3.067, life: 3.06, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.9, bl: 2.8 },   // Mammoth, level 80
+  watcher: { reload: 2.16, dmg: 3.967, bspeed: 2.16, bsize: 0.75, pen: 1.763, life: 3.6, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.5, bl: 3.2 },   // Watcher, level 80
+  agent: { reload: 1.89, dmg: 5.213, bspeed: 2.34, bsize: 0.75, pen: 1.993, life: 3.96, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.45, bl: 3.4 },   // Agent, level 110
+  elite: { reload: 0.81, dmg: 2.769, bspeed: 2.07, bsize: 0.75, pen: 1.993, life: 3.06, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.65, bl: 2.6 },   // Elite, level 110
+  helix: { reload: 1.215, dmg: 3.91, bspeed: 2.16, bsize: 0.75, pen: 1.993, life: 3.06, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.5, bl: 2.8 },   // Helix, level 110
+  hypershot: { reload: 2.295, dmg: 5.865, bspeed: 2.52, bsize: 0.9, pen: 1.993, life: 3.06, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.75, bl: 3.3 },   // Hypershot, level 110
+  suppressor: { reload: 0.608, dmg: 2.444, bspeed: 2.25, bsize: 0.75, pen: 1.993, life: 3.06, spread: 0.02, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 0.65, bl: 2.4 },   // Suppressor, level 110
+  compensator: { reload: 0.675, dmg: 2.833, bspeed: 2.34, bsize: 0.732, pen: 2.198, life: 3.06, spread: 0.02, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1.016, body: 1, bw: 0.55, bl: 2.7 },   // Compensator, level 130
+  doomshot: { reload: 2.7, dmg: 8.854, bspeed: 2.7, bsize: 1.2, pen: 3.733, life: 3.06, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 1.0, bl: 3.5 },   // Doomshot, level 130
+  gamma: { reload: 3.51, dmg: 11.475, bspeed: 2.88, bsize: 1.4, pen: 4.8, life: 4.5, spread: 0, pellets: 1, recoil: 0.7, hp: 1, speed: 0.93, size: 1, body: 1, bw: 1.1, bl: 3.8 },   // Gamma, level 150
   spammer: { reload: 0.3, dmg: 0.473, bspeed: 1.05, bsize: 0.7, pen: 0.55, life: 2.2, spread: 0.07, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1, body: 1, bw: 0.95, bl: 1.3 },   // Spammer, level 15
   thunder: { reload: 0.24, dmg: 0.5, bspeed: 1.05, bsize: 0.7, pen: 0.6, life: 2.2, spread: 0.07, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1, body: 1, bw: 0.9, bl: 1.3 },   // Thunder, level 30
   blaster: { reload: 0.26, dmg: 0.675, bspeed: 1.05, bsize: 0.7, pen: 0.64, life: 2.2, spread: 0.09, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1, body: 1, bw: 1.1, bl: 1.3 },   // Blaster, level 42
