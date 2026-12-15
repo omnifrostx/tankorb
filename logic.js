@@ -74,7 +74,7 @@ export const RAIL = {
 
 // Spikes (Spiker tanks): pointed spikes that are fired out FAST, spin, brake hard and then stay until you hit your limit (the oldest one goes first).
 // All spikes use one fixed slide distance; DRAG controls how quickly they slow down, not how far they travel.
-export const SPIKE = { LIMIT: 50, DRAG: 4.2, REACH: 13.5, DAMAGE_MULT: .5, SPIN: 40, SIZE: .72, MEGA_SIZE: 1.4 };
+export const SPIKE = { LIMIT: 50, DRAG: 4.2, REACH: 11.5, DAMAGE_MULT: .5, SPIN: 40, SIZE: .72, MEGA_SIZE: 1.4 };
 
 // Flame / Freezer heat bar (see recalc): a full bar is HEAT.SECONDS of nonstop fire, and Total Heat upgrades add PER_TOTAL seconds each.
 export const HEAT = {
