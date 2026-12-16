@@ -202,6 +202,14 @@ export function bulletPop(vol) {
   if (!ctx || vol <= .02 || !gate('bulletPop', 28)) return;
   tone('sine', rnd(950, 1250), 560, .05, .07 * vol);
 }
+export function hurt(amount) {              // you took damage (amount = share of max health lost): a low, wet pop
+  if (!ctx || !gate('hurt', 120)) return;
+  const v = .6 + Math.min(.4, amount * 4);                  // big hits are a bit louder
+  const f = rnd(330, 390);
+  tone('triangle', f, 95, .11, .24 * v);
+  noise(.07, .14 * v, 1100, 1.2, 'bandpass');
+  tone('sine', 120, 60, .13, .18 * v);
+}
 export function clash(vol) {
   if (!ctx || vol <= .02 || !gate('clash', 40)) return;
   tone('square', rnd(1500, 2000), 900, .035, .045 * vol);

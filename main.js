@@ -13,44 +13,13 @@ const { CFG, CLASSES, G, tanks, bullets, loaded, player, UPGRADES, UPGRADE_NAMES
 const TESTING_MODE = new URLSearchParams(location.search).get('mode') === 'testing';
 const hasPanelAccess = () => TESTING_MODE || Acc.can('panel');
 
-// ---- shards: ONE wallet (shards + unlocked stat caps) used by Bot Server and FFA Online ----
-// Guests: kept in this browser. Signed-in players: kept in their account (and cached here), so it follows them to any device.
-const WALLET_PREFIX = 'sphereWallet2:';
-let walletOwner = 'guest', lastWallet = '', walletTimer = 0;
-const walletNow = () => ({ s: player.shards, c: { ...player.caps } });
-function cleanWallet(w) {
-  const c = {};
-  for (const k of UPGRADES) c[k] = Math.max(MAX_UPG, Math.min(ABS_MAX_UPG, Math.floor(Number(w && w.c && w.c[k])) || MAX_UPG));
-  return { s: Math.max(0, Math.floor(Number(w && w.s)) || 0), c };
-}
-function readLocalWallet(owner) {
-  try { const w = JSON.parse(localStorage.getItem(WALLET_PREFIX + owner) || 'null'); return w ? cleanWallet(w) : null; } catch (e) { return null; }
-}
-function applyWallet(w) {
-  player.shards = w.s;
-  for (const k of UPGRADES) player.caps[k] = w.c[k];
-  lastWallet = JSON.stringify(walletNow());
-}
-function saveWallet() {
-  const w = walletNow(), s = JSON.stringify(w);
-  if (s === lastWallet) return;
-  lastWallet = s;
-  try { localStorage.setItem(WALLET_PREFIX + walletOwner, s); } catch (e) { /* storage blocked */ }
-  clearTimeout(walletTimer);
-  if (walletOwner !== 'guest') walletTimer = setTimeout(() => Acc.saveWallet(walletNow()), 3000);
-}
-{ const w0 = readLocalWallet('guest'); if (w0) applyWallet(w0); }
-// follow the signed-in account: switch to its wallet once it has loaded (a brand-new account keeps what you earned as a guest)
-function syncWalletOwner() {
-  const s = Acc.state, owner = s.user ? s.user.uid : 'guest';
-  if (!s.ready || owner === walletOwner || Net.state.online) return;
-  if (owner !== 'guest' && !s.walletLoaded) return;
-  let w = owner === 'guest' ? readLocalWallet('guest') : s.wallet ? cleanWallet(s.wallet) : readLocalWallet(owner);
-  if (!w) w = owner !== 'guest' && walletOwner === 'guest' ? cleanWallet(walletNow()) : cleanWallet(null);
-  walletOwner = owner;
-  applyWallet(w);
-  lastWallet = '';
-  saveWallet();
+// ---- shards: owned by the server. Earned and spent only in FFA Online; Bot Server just gets your stat caps. ----
+L.G.noShards = true;               // this browser only simulates Bot Server
+let serverCaps = null;             // the signed-in player's caps, as last told by the server
+function applyServerCaps() {
+  if (Net.state.online) return;
+  player.shards = 0;
+  for (const k of UPGRADES) player.caps[k] = (Acc.state.user && serverCaps && serverCaps[k]) || MAX_UPG;
 }
 const INVENTORY_KEY = 'tankorbInventory:';
 let inventoryOwner = 'guest';
@@ -98,6 +67,7 @@ async function fetchServerInventory(tries = 0) {
     const data = await res.json();
     if (stale()) return;
     serverInventory = cleanInventory(data.inventory); player.inventory = serverInventory;
+    serverCaps = data.wallet ? data.wallet.c : null; applyServerCaps();
     if (bag) bag.sync();
   } catch (e) {
     console.warn('Could not get your inventory:', e.message);
@@ -127,17 +97,6 @@ bag = createBag({
   canOpen: () => Net.state.online || !Acc.state.user,
 });
 
-// Chest HUD: a gold health bar under the Bag button while a chest is on the map (the server tells every player where it is)
-const chestStyle = document.createElement('style');
-chestStyle.textContent = `#chestHud{display:none;position:fixed;top:62px;right:14px;z-index:11;width:210px;padding:6px 10px 8px;border-radius:11px;border:3px solid #7a4a08;background:linear-gradient(#ffe27a,#f2b53a);color:#3b2400;font:700 13px Fredoka,Arial,sans-serif;box-shadow:0 3px 0 #7a4a08,0 6px 12px #0004;pointer-events:none}
-#chestHud .row{display:flex;justify-content:space-between;gap:8px}
-#chestHud .bar{margin-top:4px;height:12px;border-radius:7px;background:#5b3a08;border:2px solid #3b2400;overflow:hidden}
-#chestHud .bar i{display:block;height:100%;width:100%;background:linear-gradient(#fff4b0,#ffb81f);transition:width .15s}`;
-document.head.appendChild(chestStyle);
-const chestHud = document.createElement('div'); chestHud.id = 'chestHud';
-chestHud.innerHTML = '<div class="row"><span>CHEST</span><span class="d"></span></div><div class="row"><span class="h"></span></div><div class="bar"><i></i></div>';
-document.body.appendChild(chestHud);
-const chestHudD = chestHud.querySelector('.d'), chestHudH = chestHud.querySelector('.h'), chestHudBar = chestHud.querySelector('.bar i');
 
 
 // Touch devices (phones / tablets) get on-screen sticks and touch camera controls. This flips automatically
@@ -324,7 +283,7 @@ chestBeam.position.y = 80; chestGroup.add(chestBeam);
 chestGroup.visible = false; scene.add(chestGroup);
 function updateChest(ch, t) {
   chestGroup.visible = !!ch;
-  if (!ch) { chestHud.style.display = 'none'; return; }
+  if (!ch) return;
   const pulse = .5 + .5 * Math.sin(t * .004);
   chestGroup.position.set(ch.x, 0, ch.z);
   chestGroup.rotation.y = 0;                                   // stays square to the map: the server hit box is an unrotated square
@@ -332,11 +291,6 @@ function updateChest(ch, t) {
   chestOutline.material.opacity = .55 + pulse * .4;
   chestHalo.scale.setScalar(.92 + pulse * .16); chestHalo.material.opacity = .45 + pulse * .35;
   chestBeamMat.opacity = .09 + pulse * .08;
-  chestHud.style.display = phase === 'playing' ? 'block' : 'none';
-  const dist = Math.hypot(ch.x - player.px, ch.z - player.pz);
-  chestHudD.textContent = Math.round(dist) + ' away';
-  chestHudH.textContent = `${Math.ceil(ch.hp).toLocaleString()} / ${ch.maxHp.toLocaleString()} HP`;
-  chestHudBar.style.width = Math.max(0, Math.min(100, ch.hp / ch.maxHp * 100)) + '%';
 }
 
 const dummy = new THREE.Object3D();
@@ -813,9 +767,10 @@ function buildBarrels(v, t) {
       v.pivot.add(arm);
       continue;
     }
-    const barrel = new THREE.Mesh(barrelGeo, mat(L.hsv(0, 0, .17)));
-    const tip = new THREE.Mesh(tipGeo, mat(L.hsv(0, 0, .42)));
+    const barrel = new THREE.Mesh(barrelGeo, mat(c.crescent ? L.hsv(213, .68, .78) : L.hsv(0, 0, .17)));
+    const tip = new THREE.Mesh(tipGeo, mat(c.crescent ? L.hsv(210, .5, .96) : L.hsv(0, 0, .42)));
     barrel.position.x = tip.position.x = off;
+    barrel.position.z = tip.position.z = bd[4] || 0;
     arm.add(barrel, tip);
     v.pivot.add(arm);
   }
@@ -836,9 +791,20 @@ function buildBarrels(v, t) {
       v.orbs.push(orb); v.lasers.push(laser);
     }
   }
+  if (c.crescent) {                              // Super: blue crescent deck under the cannons, glossy red dome on top
+    const deck = geo('superDeck', () => {
+      const s = new THREE.Shape();
+      c.barrels.forEach((b, i) => s[i ? 'lineTo' : 'moveTo'](b[0], (b[4] || 0) + .5));
+      s.quadraticCurveTo(1.5, -1.3, 0, -1.3); s.quadraticCurveTo(-1.5, -1.3, c.barrels[0][0], (c.barrels[0][4] || 0) + .5);
+      return new THREE.ExtrudeGeometry(s, { depth: .5, bevelEnabled: true, bevelSize: .12, bevelThickness: .1, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, .12, 0);
+    });
+    const dome = new THREE.Mesh(geo('superDome', () => new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), mat(L.hsv(0, .9, .92)));
+    dome.scale.set(1.08, .9, 1.08); dome.position.y = .1;
+    v.pivot.add(new THREE.Mesh(deck, mat(L.hsv(213, .7, .7))), dome);
+  }
   // Melee tanks (no barrels): dome body, plus a hex plate and curved blades that spin around it.
   const melee = c.barrels.length === 0;
-  v.base.visible = !melee;
+  v.base.visible = !melee && !c.crescent;
   v.dome.visible = melee;
   v.spinSpeed = 2.4;
   if (melee) {
@@ -1223,10 +1189,11 @@ function doUpgradeMax(k) {
 }
 
 let connecting = false, awaitSpawn = false, awaitT = 0;
+let hurtHp = 0, hurtMax = 0;      // last frame's health, for the damage sound
 function startGame(name, mode) {
   if (mode === 'online' && !TESTING_MODE) return void startOnline(name);
-  syncWalletOwner();
   L.spawnPlayer(name);
+  applyServerCaps();
   syncIdentity();
   Acc.beginRun();
   phase = 'playing';
@@ -1244,7 +1211,7 @@ async function startOnline(name) {
   const wake = setTimeout(() => Menu.setBusy(true, 'Connecting… the server may be waking up'), 6000);   // free hosts sleep when idle
   try {
     const token = await Acc.getIdToken();                          // signed-in players prove who they are; guests just send a name
-    await Net.connect(serverUrl(), { name, token, wallet: walletNow() });
+    await Net.connect(serverUrl(), { name, token });
   } catch (err) {
     clearTimeout(wake);
     const hint = !SERVER_URL && /github\.io$/.test(location.hostname) ? ' This page is on GitHub Pages: set SERVER_URL in server-config.js.' : '';
@@ -1268,8 +1235,10 @@ async function startOnline(name) {
 }
 // back to the offline world (used when leaving a server or when the connection drops)
 function leaveOnline() {
+  if (Acc.state.user) serverCaps = { ...player.caps };
   Net.leave();
   player.inventory = currentInventory(); if (bag) bag.sync();
+  applyServerCaps();
   fetchServerInventory();
   L.initWorld();
   buildWalls();
@@ -1316,6 +1285,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyB' && !e.repeat) { bag.toggle(); return; }
   if (bag && bag.isOpen()) return;                                        // the Bag is open: no game keys
   if (e.code === 'Space') e.preventDefault();
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'Tab' && phase !== 'menu') { e.preventDefault(); if (!e.repeat) $('boardBox').classList.toggle('away'); return; }
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyT') { applyTheme(theme === 'dark' ? 'light' : 'dark'); Snd.toggle(theme === 'dark'); }
@@ -1396,6 +1367,7 @@ evoBtn.addEventListener('click', () => { if (phase === 'playing') setEvoOpen(!ev
 const toolUpg = $('toolUpg'), toolSettings = $('toolSettings');
 toolUpg.addEventListener('click', () => { if (phase === 'playing') setUpgOpen(!upgOpen); toolUpg.blur(); });
 toolSettings.addEventListener('click', () => { toggleSettings(true); toolSettings.blur(); });
+$('upgMin').addEventListener('click', (e) => { const min = upgBox.classList.toggle('min'); e.currentTarget.textContent = min ? '+' : '\u2212'; e.currentTarget.blur(); });
 $('upgClose').addEventListener('click', () => setUpgOpen(false, true));
 $('evoClose').addEventListener('click', () => setEvoOpen(false));
 const fsBtn = $('fsBtn');
@@ -1435,9 +1407,8 @@ $('adminClose').addEventListener('click', () => setAdminOpen(false));
 function syncIdentity() { if (!Net.state.online) player.verified = !!(Acc.state.profile && Acc.state.profile.verified); }
 let lastStorm = false;
 Acc.onChange(() => {
-  syncWalletOwner();
   const owner = Acc.state.user ? Acc.state.user.uid : 'guest';
-  if (Acc.state.ready && owner !== inventoryOwner) { serverInventory = null; fetchSeq++; loadInventory(owner); fetchServerInventory(); }
+  if (Acc.state.ready && owner !== inventoryOwner) { serverInventory = null; serverCaps = null; fetchSeq++; loadInventory(owner); applyServerCaps(); fetchServerInventory(); }
   const panel = hasPanelAccess(), storm = Acc.can('storm');
   const god = Acc.can('god');                                 // god mode is owner-only
   if (!Net.state.online) {                                    // offline these flags are ours; online the server decides them
@@ -1604,7 +1575,7 @@ const capRows = UPGRADES.map((k) => {
   const a = document.createElement('span'), c = document.createElement('span'); c.className = 'cost';
   b.appendChild(a); b.appendChild(c);
   b.addEventListener('click', () => {
-    if (phase === 'playing') { if (Net.state.online) Net.buyCap(k); else if (player.buyCap(k)) Snd.upgrade(); }
+    if (phase === 'playing') { if (Net.state.online) Net.buyCap(k); }
     b.blur();
   });
   $('capList').appendChild(b);
@@ -1628,6 +1599,19 @@ function drawMythicIcon(cv, c, bare) {
   }
   const R = 1.62 * S, n = c.barrels.length, a0 = c.barrels.map((b) => b[1] * Math.PI / 180);
   const circ = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+  if (c.crescent) {
+    const at = (b, back) => [cx + b[0] * S, cy + .5 * S - ((b[4] || 0) + .95 - back) * S];
+    ctx.beginPath();
+    c.barrels.forEach((b, i) => ctx[i ? 'lineTo' : 'moveTo'](...at(b, .5)));
+    ctx.quadraticCurveTo(cx + 1.5 * S, cy + 1.8 * S, cx, cy + 1.8 * S);
+    ctx.quadraticCurveTo(cx - 1.5 * S, cy + 1.8 * S, ...at(c.barrels[0], .5));
+    ctx.fillStyle = '#2d66b8'; ctx.fill();
+    for (const b of c.barrels) { const [x, y] = at(b, .25); circ(x, y, .3 * S, '#3f78c9'); circ(x, y, .23 * S, '#7fb4f3'); circ(x, y, .14 * S, '#0d1a36'); }
+    const red = ctx.createRadialGradient(cx - .4 * S, cy, .1 * S, cx, cy + .5 * S, 1.2 * S);
+    red.addColorStop(0, '#ff9a8a'); red.addColorStop(.3, '#f02c26'); red.addColorStop(1, '#770912');
+    circ(cx, cy + .5 * S, 1.08 * S, red);
+    return;
+  }
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; circ(cx + Math.sin(a) * R * .98, cy - Math.cos(a) * R * .98, .3 * S, '#3f78c9'); }   // scalloped rim
   const ringG = ctx.createRadialGradient(cx - .5 * S, cy - .6 * S, .3 * S, cx, cy, R * 1.05);
   ringG.addColorStop(0, '#8cc4ff'); ringG.addColorStop(1, '#2d66b8');
@@ -1716,7 +1700,7 @@ const idxFrom = (k) => (CLASSES[k].from || []).filter(idxVisible);
 const idxInto = (k) => CLASSES[k].nxt.filter(idxVisible);
 function idxSpecial(c) {
   const out = [];
-  if (c.wave) out.push(`fires rippling waves: ${c.wave.arcs} arcs of bullets, each one wider than the last`);
+  if (c.crescent) out.push('fires curved rows of bullets straight ahead');
   if (c.spike) out.push(`fires sharp spikes that shoot out fast, spin, and then stay on the field (up to ${c.spikeMax || 50})`);
   if (c.rail) out.push(c.barrels.length > 1 ? `railgun: ${c.barrels.length} beams per shot, charges up before firing` : 'railgun beam, charges up before firing');
   if (c.heat) out.push(c.heat === 'fire' ? 'breathes a cone of flame (burns, breaks bullets), heat bar: runs dry, refills when you stop' : 'breathes a cone of frost (slows, breaks bullets), heat bar: runs dry, refills when you stop');
@@ -1924,11 +1908,11 @@ function updateHUD() {
   setHTML('board', rows.map((t) => `<div class="lb${t.me ? ' me' : ''}"><div class="lbrow"><span class="nm">${esc(t.label)}${t.verified ? Menu.VERIFIED : ''}</span><span class="lv">Lv ${t.level}</span></div><div class="lbbar"><i style="width:${t.f}%"></i></div></div>`).join(''));
 
   // upgrades (+ a red badge on the panel when you have points to spend)
+  $('shardBox').style.display = Net.state.online ? '' : 'none';     // shards are FFA Online only
   const capOf = (k) => (p.bypass ? p.bypassCap : p.caps[k]);
   const key = p.points + '|' + UPGRADES.map((k) => p.upg[k]).join(',') + '|' + (p.bypass ? p.bypassCap : 0) + '|' + UPGRADES.map((k) => p.caps[k]).join(',') + '|' + p.shards + '|' + p.kind;
   if (cache.get('upg') !== key) {
     cache.set('upg', key);
-    saveWallet();
     setText('shardHead', `Shards: ${p.shards}`);
     setText('upgHead', `Upgrade points: ${p.points}`);
     $('upgBox').classList.toggle('idle', p.points === 0);
@@ -2067,7 +2051,7 @@ function frame(now) {
   const fwd = { x: Math.sin(y), z: -Math.cos(y) }, right = { x: Math.cos(y), z: Math.sin(y) };
   let mx = 0, mz = 0;
   if (phase === 'playing' && !settingsOpen) {
-    let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     let analog = false;                                   // the touch stick gives partial speed when pushed only part way
     if (touch.mv.id !== null && Math.hypot(touch.mv.x, touch.mv.y) > .12) { f = -touch.mv.y; r = touch.mv.x; analog = true; }
     mx = fwd.x * f + right.x * r; mz = fwd.z * f + right.z * r;
@@ -2109,6 +2093,9 @@ function frame(now) {
     if (!player.dead) awaitSpawn = false;
     else if (now - awaitT > 900) { awaitT = now; Net.respawn(); }
   }
+  // took damage since the last frame? (works offline and online; a changed max health is not damage)
+  if (phase === 'playing' && !player.dead && player.maxHp === hurtMax && hurtHp - player.hp >= .5) Snd.hurt((hurtHp - player.hp) / player.maxHp);
+  hurtHp = player.hp; hurtMax = player.maxHp;
   if (phase === 'playing' && player.dead && !awaitSpawn) {
     phase = 'dead';
     setShiftLock(false, true);

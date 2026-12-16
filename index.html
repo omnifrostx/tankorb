@@ -127,6 +127,12 @@
   .chk input { accent-color: var(--green); width: 16px; height: 16px; }
   .adm-note { margin: 2px 0 0; font-size: 11.5px; color: var(--dim); }
 
+  #boardBox { transition: transform .3s ease, opacity .3s ease, visibility .3s; }
+  #boardBox.away { transform: translateX(calc(100% + 24px)); opacity: 0; visibility: hidden; }
+  #upgBox #upgMin { display: block; position: absolute; top: 6px; right: 8px; width: 26px; height: 24px; margin: 0; padding: 0; text-align: center; border-radius: 7px; border: 2px solid var(--panel-line); background: rgba(255,255,255,.08); color: var(--ink); font: 700 16px/1 var(--font); cursor: pointer; }
+  body:not(.touch) #upgBox.min > *:not(#upgHead):not(#upgMin):not(.badge) { display: none; }
+  body.touch #upgBox #upgMin { display: none; }
+
   /* bottom left: upgrades + combat timer */
   #upgBox { left: 12px; bottom: 50px; width: 290px; padding: 10px; pointer-events: auto; }
   #upgBox .badge { top: -10px; right: -10px; }
@@ -621,6 +627,7 @@
   </div>
 
   <div id="upgBox" class="panel idle">
+    <button type="button" id="upgMin" title="Minimise" aria-label="Minimise upgrades">−</button>
     <button type="button" class="closeX" id="upgClose" aria-label="Close">&#10005;</button>
     <span class="badge hidden" id="upgBadge">0</span>
     <div id="upgHead">Upgrade points: 0</div>

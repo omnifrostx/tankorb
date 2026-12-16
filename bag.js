@@ -18,7 +18,7 @@ const SVG = {
 };
 
 const CSS = `
-.bag-btn{position:fixed;top:12px;right:14px;z-index:12;display:flex;align-items:center;gap:7px;padding:5px 14px 5px 8px;border-radius:12px;border:3px solid #0b4f86;background:linear-gradient(#37c6ff,#1590e6);color:#fff;font:700 18px Fredoka,Arial,sans-serif;cursor:pointer;-webkit-text-stroke:3px #0b3a63;paint-order:stroke fill;box-shadow:0 3px 0 #0b3a63,0 6px 14px #0005;transition:transform .12s}
+.bag-btn{position:fixed;top:12px;left:142px;z-index:12;display:flex;align-items:center;gap:7px;padding:5px 14px 5px 8px;border-radius:12px;border:3px solid #0b4f86;background:linear-gradient(#37c6ff,#1590e6);color:#fff;font:700 18px Fredoka,Arial,sans-serif;cursor:pointer;-webkit-text-stroke:3px #0b3a63;paint-order:stroke fill;box-shadow:0 3px 0 #0b3a63,0 6px 14px #0005;transition:transform .12s}
 .bag-btn:hover{transform:translateY(-1px)}.bag-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #0b3a63}
 .bag-btn svg{width:28px;height:28px;flex:none}
 .bag-btn .bag-dot{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ff3b3b;border:2px solid #fff;color:#fff;font:700 12px/16px Fredoka,Arial,sans-serif;text-align:center;-webkit-text-stroke:0;display:none;animation:bagPulse 1.1s infinite}

@@ -153,6 +153,8 @@ export const SHAPE_SPECS = [
 ];
 // The FFA chest is a crate TWICE the size of the yellow omega cube (its full width is 2 x the omega's width, 2 x 2 x r).
 // The server uses this for hitting it and for where it may spawn; main.js uses it to build the model.
+const FOOD_DMG = .4, MELEE_FOOD = .04;   // share of a shape's touch damage taken: everyone, melee tanks
+const MELEE_HIT = 1.5, BODY_HIT = .6;    // contact damage between tanks, per second of overlap
 export const CHEST_SIZE = 2 * 2 * SHAPE_SPECS.find((sp) => sp.kind === 'omega').r;
 export const CHEST_HP = 5 * SHAPE_SPECS.find((sp) => sp.kind === 'omega').hp;   // 5x the omega's health
 export const BOT_NAMES = ['Axiom', 'Blitz', 'Cobalt', 'Dune', 'Echo', 'Flux', 'Gizmo', 'Havoc',
@@ -416,7 +418,7 @@ function hurtShape(s, amt, attacker) {
     if (nearPlayer(s.x, s.z)) emit({ t: 'shapePop', k: s.k, x: s.x, z: s.z, rot: s.rot });
     if (attacker && !attacker.dead) {
       attacker.gainXp(s.xpVal, s.kind[0].toUpperCase() + s.kind.slice(1));
-      if (attacker.isPlayer) attacker.shards += shardsForShape(s.k);
+      if (attacker.isPlayer && !G.noShards) attacker.shards += shardsForShape(s.k);
     }
   }
 }
@@ -631,10 +633,10 @@ export class Tank {
     if (c.alt) { fired = [this.barrels[this.bi % this.barrels.length]]; this.bi++; }
     const sf = this.sizeF, size = (.55 * sf + .25) * c.bsize, len = this.muzzleLen * sf;
     const recoil = c.recoil * (this.isPlayer ? 1 : .35);
-    for (const [off, ang] of fired) {
+    for (const [off, ang, , , fwd = 0] of fired) {
       const base = this.aim + ang * Math.PI / 180;
       const sb = Math.sin(base), cb = Math.cos(base);
-      const mx = this.px + sb * len + cb * off * sf, mz = this.pz + cb * len - sb * off * sf;
+      const reach0 = len + fwd * sf, mx = this.px + sb * reach0 + cb * off * sf, mz = this.pz + cb * reach0 - sb * off * sf;
       for (let n = 0; n < c.pellets; n++) {
         if (bullets.length >= CFG.MAX_BULLETS) break;
         // Every spike uses the same fixed travel distance, regardless of tank or Bullet Speed upgrades.
@@ -694,7 +696,8 @@ export function killTank(t, killer) {
   if (killer && !killer.dead) {
     killer.gainXp(25 + t.totalXp * .5);
     killer.kills++;
-    if (killer.isPlayer) { const sh = shardsForTank(t.level); killer.shards += sh; popupFor(killer, `KILL! ${t.label}  +${sh} shard${sh === 1 ? '' : 's'}`); }
+    if (killer.isPlayer && G.noShards) popupFor(killer, `KILL! ${t.label}`);
+    else if (killer.isPlayer) { const sh = shardsForTank(t.level); killer.shards += sh; popupFor(killer, `KILL! ${t.label}  +${sh} shard${sh === 1 ? '' : 's'}`); }
   }
   const i = tanks.indexOf(t);
   if (i >= 0) tanks.splice(i, 1);
@@ -1348,7 +1351,7 @@ export function update(dt, inp) {
       if (d < m) {
         // Shapes are soft: tanks drive straight through them (no pushing either way). Overlapping still grinds the shape and the shape still nips back.
         hurtShape(s, t.bodyDmg * dt, t);
-        hurtTank(t, s.touch * dt, null);
+        hurtTank(t, s.touch * dt * (t.melee ? MELEE_FOOD : FOOD_DMG), null);
         if (t.dead) break;
       }
     }
@@ -1362,10 +1365,9 @@ export function update(dt, inp) {
     if (Math.abs(dx) > m || Math.abs(dz) > m) continue;
     const d = Math.hypot(dx, dz) || .001;
     if (d < m) {
-      const nx = dx / d, nz = dz / d, push = (m - d) * .5;
-      a.px += nx * push; a.pz += nz * push; b.px -= nx * push; b.pz -= nz * push;
-      hurtTank(a, b.bodyDmg * dt * .6, b);
-      hurtTank(b, a.bodyDmg * dt * .6, a);
+      // tanks drive straight through each other (no pushing), so a melee can sit on its target
+      hurtTank(a, b.bodyDmg * dt * (b.melee ? MELEE_HIT : BODY_HIT), b);
+      hurtTank(b, a.bodyDmg * dt * (a.melee ? MELEE_HIT : BODY_HIT), a);
     }
   }
 

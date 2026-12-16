@@ -34,6 +34,12 @@ export const DISABLED = [
 // While this is false they are NOT obtainable by players (staff can still use them). Set it to true to let everyone evolve into them.
 export const QUEST_TANKS_OBTAINABLE = false;
 
+// cannons side by side on a curve, all pointing forward: muzzles sit further back towards the edges
+const crescent = (n) => Array.from({ length: n }, (_, i) => {
+  const a = (i / (n - 1) * 2 - 1) * 75 * Math.PI / 180;
+  return [1.85 * Math.sin(a), 0, 0, 1, 1.65 * Math.cos(a) - .95];       // .95 = .35 + barrel length (bl)
+});
+
 export function buildTree(mk, H) {
   const { fan, ring, row } = H;
   const groups = (k, per, gap) => ring(k).flatMap(([, a]) => Array.from({ length: per }, (_, i) => [(i - (per - 1) / 2) * gap, a]));
@@ -90,8 +96,8 @@ export function buildTree(mk, H) {
     ['prime', 'Prime', 200, ['orbitronSr'], 'sh', ring(12), {}],
     ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { alt: true }],   // fires ONE big ball at a time, cycling through its 24 cannons
 
-    // ------------------------------------------------------------------ Spammer: Super (fires rippling WAVES of bullets, see `wave` in tanks-config.js)
-    ['super', 'Super', 200, ['grapeshot'], 'sp', fan(9, 140), { mythic: true }],
+    // ------------------------------------------------------------------ Spammer: Super (a crescent of cannons firing straight ahead, so each volley is a curved row)
+    ['super', 'Super', 200, ['grapeshot'], 'sp', crescent(9), { mythic: true, crescent: true }],
 
     // ------------------------------------------------------------------ Spiker (shoots slow triangle spikes that stay on the field)
     ['spiker', 'Spiker', 30, ['basic'], 'sk', [[0, 0]], {}],

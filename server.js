@@ -196,8 +196,49 @@ async function serveInventory(req, res) {
   } catch (e) { return reply(401, { error: 'login' }); }
   try {
     await invChains.get(uid);                       // let a save that is still running finish first
-    reply(200, { inventory: await loadInventory(uid) });
+    reply(200, { inventory: await loadInventory(uid), wallet: await loadWallet(uid) });
   } catch (e) { log('inventory fetch failed:', e.message); reply(502, { error: 'read' }); }
+}
+// Shards and stat caps are server-owned too: `serverWallets/{uid}`, which no Firestore rule opens to players.
+async function readDoc(docPath) {             // null = no such document; throws if it cannot be read
+  const r = await fsGet(docPath, await saAccessToken());
+  if (r.status === 404) return null;
+  if (r.status !== 200) throw new Error('wallet read failed ' + r.status);
+  return r.fields;
+}
+const toNum = (v) => Math.floor(Number(v && (v.integerValue ?? v.doubleValue))) || 0;
+function cleanWallet(s, caps) {
+  const c = {};
+  for (const k of L.UPGRADES) c[k] = Math.max(L.MAX_UPG, Math.min(L.ABS_MAX_UPG, Math.floor(Number(caps && caps[k])) || L.MAX_UPG));
+  return { s: Math.max(0, Math.min(1e7, Math.floor(Number(s)) || 0)), c };
+}
+async function loadWallet(uid) {
+  await invChains.get(uid);                     // let a save that is still running finish first
+  let f = await readDoc(`serverWallets/${encodeURIComponent(uid)}`);
+  if (!f) f = await readDoc(`wallets/${encodeURIComponent(uid)}`);     // first time only: carry over the old wallet
+  const old = (f && f.caps && f.caps.mapValue && f.caps.mapValue.fields) || {};
+  const caps = {}; for (const k of L.UPGRADES) caps[k] = toNum(old[k]);
+  return cleanWallet(toNum(f && f.shards), caps);
+}
+function persistWallet(c) {
+  if (!invPersistent || !c || !c.uid || !c.walletLoaded || !c.tank) return;
+  const w = cleanWallet(c.tank.shards, c.tank.caps), snap = JSON.stringify(w), uid = c.uid;
+  if (snap === c.walletSaved) return;
+  c.walletSaved = snap;
+  const fields = { shards: { integerValue: String(w.s) }, caps: { mapValue: { fields: Object.fromEntries(L.UPGRADES.map((k) => [k, { integerValue: String(w.c[k]) }])) } } };
+  const job = async () => {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch(`${FS_BASE}/serverWallets/${encodeURIComponent(uid)}`, {
+          method: 'PATCH', headers: { Authorization: `Bearer ${await saAccessToken()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fields }), signal: AbortSignal.timeout(7000),
+        });
+        if (res.ok) return;
+        throw new Error('status ' + res.status);
+      } catch (e) { log(`wallet save for ${uid} failed (try ${attempt}): ${e.message}`); await new Promise((r) => setTimeout(r, 1500 * attempt)); }
+    }
+  };
+  invChains.set(uid, (invChains.get(uid) || Promise.resolve()).then(job));
 }
 const persistConn = (c) => { if (c && c.uid && c.invLoaded && c.tank) saveInventoryFor(c.uid, c.tank.inventory); };
 
@@ -284,11 +325,10 @@ async function hello(c, m) {
   tank.verified = !!id.verified;
   tank.staffTanks = !!perms.storm;
   tank.bypassCap = perms.uncapped ? 9999 : 100;
-  // Shards and unlocked caps live with the player (browser / account), the same wallet in Bot Server and here. The client sends it when joining.
   tank.inventory = cleanInventory(null);          // NEVER taken from the client
-  let invLoaded = false;
+  let invLoaded = false, wallet = null;
   if (id.uid && invPersistent) {
-    try { if (!safeUid(id.uid)) throw new Error('odd uid'); tank.inventory = await loadInventory(id.uid); invLoaded = true; }
+    try { if (!safeUid(id.uid)) throw new Error('odd uid'); tank.inventory = await loadInventory(id.uid); invLoaded = true; wallet = await loadWallet(id.uid); }
     catch (e) {
       log('inventory load failed:', e.message);
       c.send(JSON.stringify({ t: 'err', code: 'inv', msg: 'Could not load your inventory. Try again in a moment.' }));
@@ -296,11 +336,9 @@ async function hello(c, m) {
     }
   }
   if (!c.open) return;
-  if (m.wallet && typeof m.wallet === 'object') {
-    tank.shards = Math.max(0, Math.min(1e7, Math.floor(Number(m.wallet.s)) || 0));
-    for (const k of L.UPGRADES) tank.caps[k] = Math.max(L.MAX_UPG, Math.min(L.ABS_MAX_UPG, Math.floor(Number(m.wallet.c && m.wallet.c[k])) || L.MAX_UPG));
-  }
   L.spawnHuman(tank);
+  if (wallet) { tank.shards = wallet.s; Object.assign(tank.caps, wallet.c); }     // NEVER taken from the client
+  c.walletLoaded = !!wallet; c.walletSaved = '';
   c.tank = tank; c.invLoaded = invLoaded; c.uid = id.uid; c.role = id.role; c.perms = perms; c.label = label;
   c.known = { tanks: new Set(), bullets: new Set(), shapes: new Map() };
   c.view = VIEW;                                   // how far this player can see; they report their render distance with a 'view' message
@@ -342,7 +380,7 @@ function onMessage(c, text) {
     case 'view': c.view = num(m.r, L.CFG.RENDER_MIN, L.CFG.RENDER_MAX, VIEW); break;
     case 'up': if (!t.dead && L.UPGRADES.includes(m.k)) t.upgrade(m.k); break;
     case 'upmax': if (!t.dead && L.UPGRADES.includes(m.k)) t.maxUpgrade(m.k); break;       // MAX button: all points into one stat
-    case 'cap': if (L.UPGRADES.includes(m.k)) t.buyCap(m.k); break;                // spend shards to raise a stat's cap
+    case 'cap': if (L.UPGRADES.includes(m.k) && t.buyCap(m.k)) persistWallet(c); break;                // spend shards to raise a stat's cap
     case 'evo': if (!t.dead && typeof m.c === 'string' && t.evolveOptions().includes(m.c) && t.evolve(m.c)) sendInventory(c); break;
     case 'openChest':
       if (!t.dead && t.inventory && t.inventory.chest > 0) {
@@ -391,6 +429,7 @@ function adminOp(c, m) {
 function drop(c) {
   conns.delete(c);
   if (c.tank) {
+    persistWallet(c);
     players.delete(c);
     L.removeHuman(c.tank);
     log(`- ${c.label}  players: ${players.size}`);
@@ -548,6 +587,8 @@ setInterval(() => {
   if (acc > DT * 4) acc = 0;                              // we fell far behind: skip ahead instead of spiralling
 }, 8);
 
+setInterval(() => { for (const c of players) persistWallet(c); }, 5000);     // shards earned while playing
+
 setInterval(() => {                                       // drop connections that went silent
   const now = Date.now();
   for (const c of conns) if (c.tank ? now - c.seen > 45000 : now - c.born > 20000) c.close(1001, 'timeout');
@@ -593,4 +634,5 @@ server.on('upgrade', (req, sock) => {
 });
 
 server.listen(PORT, () => log(`Tank Orb server on port ${PORT}  (bots ${BOTS}, max players ${MAX_PLAYERS})`));
-process.on('SIGTERM', () => { log('shutting down'); for (const c of conns) c.close(1001, 'restart'); server.close(); setTimeout(() => process.exit(0), 300); });
+process.on('SIGTERM', () => { log('shutting down'); for (const c of conns) c.close(1001, 'restart'); server.close();
+  Promise.race([Promise.all(invChains.values()), new Promise((r) => setTimeout(r, 8000))]).then(() => setTimeout(() => process.exit(0), 300)); });   // finish saving first
