@@ -794,12 +794,12 @@ function buildBarrels(v, t) {
   if (c.crescent) {                              // Super: blue crescent deck under the cannons, glossy red dome on top
     const deck = geo('superDeck', () => {
       const s = new THREE.Shape();
-      c.barrels.forEach((b, i) => s[i ? 'lineTo' : 'moveTo'](b[0], (b[4] || 0) + .65));
-      s.quadraticCurveTo(1.6, -2.95, 0, -2.95); s.quadraticCurveTo(-1.6, -2.95, c.barrels[0][0], (c.barrels[0][4] || 0) + .65);
+      c.barrels.forEach((b, i) => s[i ? 'lineTo' : 'moveTo'](b[0], (b[4] || 0) + .6));
+      s.absarc(0, 0, 1.85, 0, Math.PI, true);                    // round back
       return new THREE.ExtrudeGeometry(s, { depth: .5, bevelEnabled: true, bevelSize: .12, bevelThickness: .1, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, .12, 0);
     });
     const dome = new THREE.Mesh(geo('superDome', () => new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), mat(L.hsv(0, .9, .92)));
-    dome.scale.set(1.08, .9, 2.16); dome.position.set(0, .1, -.35);
+    dome.scale.set(1.35, .9, 1.35); dome.position.y = .1;
     v.pivot.add(new THREE.Mesh(deck, mat(L.hsv(213, .7, .7))), dome);
   }
   // Melee tanks (no barrels): dome body, plus a hex plate and curved blades that spin around it.
@@ -1600,16 +1600,15 @@ function drawMythicIcon(cv, c, bare) {
   const R = 1.62 * S, n = c.barrels.length, a0 = c.barrels.map((b) => b[1] * Math.PI / 180);
   const circ = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
   if (c.crescent) {
-    const K = S * .85, at = (b, back) => [cx + b[0] * K, cy - ((b[4] || 0) + 1.55 - back) * K];   // a long tank, so drawn a bit smaller
+    const K = S, at = (b, back) => [cx + b[0] * K, cy - ((b[4] || 0) + 1.15 - back) * K];
     ctx.beginPath();
-    c.barrels.forEach((b, i) => ctx[i ? 'lineTo' : 'moveTo'](...at(b, .9)));
-    ctx.quadraticCurveTo(cx + 1.6 * K, cy + 2.95 * K, cx, cy + 2.95 * K);
-    ctx.quadraticCurveTo(cx - 1.6 * K, cy + 2.95 * K, ...at(c.barrels[0], .9));
+    c.barrels.forEach((b, i) => ctx[i ? 'lineTo' : 'moveTo'](...at(b, .55)));
+    ctx.arc(cx, cy, 1.85 * K, 0, Math.PI);
     ctx.fillStyle = '#2d66b8'; ctx.fill();
     for (const b of c.barrels) { const [x, y] = at(b, .35); circ(x, y, .3 * K, '#3f78c9'); circ(x, y, .23 * K, '#7fb4f3'); circ(x, y, .14 * K, '#0d1a36'); }
-    const red = ctx.createRadialGradient(cx - .4 * K, cy - .4 * K, .1 * K, cx, cy + .35 * K, 2.2 * K);
+    const red = ctx.createRadialGradient(cx - .4 * K, cy - .5 * K, .1 * K, cx, cy, 1.45 * K);
     red.addColorStop(0, '#ff9a8a'); red.addColorStop(.3, '#f02c26'); red.addColorStop(1, '#770912');
-    ctx.fillStyle = red; ctx.beginPath(); ctx.ellipse(cx, cy + .35 * K, 1.08 * K, 2.16 * K, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = red; ctx.beginPath(); ctx.arc(cx, cy, 1.35 * K, 0, Math.PI * 2); ctx.fill();
     return;
   }
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; circ(cx + Math.sin(a) * R * .98, cy - Math.cos(a) * R * .98, .3 * S, '#3f78c9'); }   // scalloped rim
