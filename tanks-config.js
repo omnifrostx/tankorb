@@ -67,8 +67,6 @@ export const TANK_CONFIG = {
   allspiker: { reload: 1, dmg: 8.249, bspeed: 1, bsize: 1.25, pen: 4, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 1, speed: 1.1, size: 1.024, body: 4, bw: 0.6, bl: 1.3, spikes: 8, toss: 8.5, spikeMax: 50 },   // Allspiker, level 60
   megaSpiker: { reload: 1.3, dmg: 13.404, bspeed: 1, bsize: 2, pen: 6, life: 1, spread: 0.04, pellets: 1, recoil: 0.1, hp: 1, speed: 1.1, size: 1, body: 5, bw: 0.9, bl: 1.3, spikes: 10, toss: 9, spikeMax: 50 },   // Mega Spiker, level 60
   ultraspiker: { reload: 1.85, dmg: 4.308, bspeed: 1.8, bsize: 1.4, pen: 4.8, life: 1, spread: 0.05, pellets: 1, recoil: 0, hp: 1, speed: 0.8, size: 1.4, body: 5, bw: 0.6, bl: 1.3, spikes: 12, toss: 11, spikeMax: 80 },   // Ultraspiker, level 200
-
-  // ---- tanks that are NOT in the game right now (they sit on the SHELF in tree.js). Their numbers wait here, ready for when you move them back. ----
   seeker: { reload: 0.8, dmg: 1.375, bspeed: 1.5, bsize: 0.9, pen: 1.08, life: 2.8, spread: 0.01, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1, body: 1, bw: 0.55, bl: 1.6 },   // Seeker, level 30
   tracker: { reload: 0.8, dmg: 1.62, bspeed: 1.6, bsize: 0.9, pen: 1.216, life: 3, spread: 0.01, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1, body: 1, bw: 0.55, bl: 1.6 },   // Tracker, level 42
   burst: { reload: 0.75, dmg: 1, bspeed: 1.6, bsize: 0.878, pen: 1.492, life: 2.8, spread: 0.02, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.55, bl: 1.6 },   // Burst, level 80
@@ -119,7 +117,7 @@ export const TANK_CONFIG = {
   cyborg: { reload: 0.1, dmg: 0.875, bspeed: 1.05, bsize: 0.7, pen: 0.933, life: 2.2, spread: 0.07, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1, body: 1, bw: 0.9, bl: 1.3 },   // Cyborg, level 130
   hydrastorm: { reload: 0.22, dmg: 0.703, bspeed: 1.05, bsize: 0.641, pen: 1.012, life: 2.2, spread: 0.07, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.056, body: 1, bw: 0.9, bl: 1.3 },   // Hydrastorm, level 130
   volt: { reload: 0.15, dmg: 0.818, bspeed: 1.05, bsize: 0.683, pen: 0.956, life: 2.2, spread: 0.1, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.9, bl: 1.3 },   // Volt, level 130
-  super: { reload: 0.35, dmg: 0.3, bspeed: 1, bsize: 0.6, pen: 0.55, life: 2.1, spread: 0, pellets: 1, recoil: 0.017, hp: 1, speed: 1, size: 1.25, body: 1, bw: 0.42, bl: 0.8 },   // Super, level 200
+  super: { reload: 1.05, dmg: 0.3, bspeed: 1, bsize: 0.6, pen: 0.55, life: 2.1, spread: 0, pellets: 1, recoil: 0.017, hp: 1, speed: 1, size: 1.25, body: 1, bw: 0.42, bl: 0.8 },   // Super, level 200
   gatler: { reload: 0.14, dmg: 0.63, bspeed: 1.1, bsize: 0.62, pen: 0.77, life: 1.8, spread: 0.06, pellets: 1, recoil: 0.1, hp: 1, speed: 1, size: 1, body: 1, bw: 0.5, bl: 1.8 },   // Gatler, level 60
   minigun: { reload: 0.12, dmg: 0.7, bspeed: 1.1, bsize: 0.62, pen: 0.843, life: 1.8, spread: 0.06, pellets: 1, recoil: 0.1, hp: 1, speed: 1, size: 1, body: 1, bw: 0.5, bl: 1.8 },   // Minigun, level 80
   chaingun: { reload: 0.07, dmg: 0.875, bspeed: 1.1, bsize: 0.62, pen: 1.027, life: 1.8, spread: 0.06, pellets: 1, recoil: 0.1, hp: 1, speed: 1, size: 1, body: 1, bw: 0.5, bl: 1.8 },   // Chaingun, level 130
