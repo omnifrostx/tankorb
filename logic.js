@@ -508,7 +508,12 @@ export class Tank {
   need() { return xpNeed(this.level); }
   // every evolution this tank can see (admin-only tanks like STORM are hidden unless this tank has staffTanks)
   evolveChoices() {
-    return CLASSES[this.cls].nxt.filter((n) => (!CLASSES[n].admin && !CLASSES[n].locked) || (this.isPlayer && this.staffTanks));   // staff-only and quest-locked tanks can't be evolved into
+    const requiredItem = { super: 'super', ultraspiker: 'ultraspiker', tripleRailgun: 'tripleRailgun' };
+    return CLASSES[this.cls].nxt.filter((n) => {
+      if ((CLASSES[n].admin || CLASSES[n].locked) && !(this.isPlayer && this.staffTanks)) return false;
+      const item = requiredItem[n];
+      return !item || (Number(this.inventory && this.inventory[item]) || 0) > 0;
+    });   // staff-only and quest-locked tanks can't be evolved into
   }
   evolveOptions() {
     return this.evolveChoices().filter((n) => CLASSES[n].lvl <= this.level);
@@ -519,11 +524,15 @@ export class Tank {
     return l.length ? Math.min(...l) : null;
   }
   evolve(cls) {
+    const requiredItem = { super: 'super', ultraspiker: 'ultraspiker', tripleRailgun: 'tripleRailgun' }[cls];
+    // These are permanent unlocks: owning one allows this evolution forever. Never consume it.
+    if (requiredItem && (!this.inventory || !(this.inventory[requiredItem] > 0))) return false;
     const ratio = this.hp / this.maxHp;
     this.cls = cls; this.clsVer++;
     this.recalc();
     this.hp = this.maxHp * Math.min(1, Math.max(ratio, .6));
     if (this.isPlayer) emit({ t: 'evolve', to: this.id });
+    return true;
   }
   combatLeft() { return Math.max(0, this.combatUntil - G.t); }
   canReset() { return !this.dead && this.combatLeft() <= 0; }

@@ -160,6 +160,9 @@ log(`world ready: ${L.walls.length} walls, ${L.tanks.length} bots, arena ${L.CFG
 const conns = new Set();          // every open websocket
 const players = new Set();        // the ones that finished joining
 let tick = 0, lbCache = [];
+const CHEST_INTERVAL = 5 * 60 * 1000;
+const CHEST_HP = 75000; // 5x the 15,000 HP yellow omega cube
+let chest = null, chestSeq = 0, nextChestAt = Date.now() + CHEST_INTERVAL;
 
 const cleanName = (s) => String(s || '').replace(/[^\w .\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
 const randomStyle = () => { const h = Math.floor(Math.random() * 360); return { body: [h, .5, .95], cap: [(h + 180) % 360, .8, .9] }; };
@@ -204,6 +207,7 @@ async function hello(c, m) {
   tank.staffTanks = !!perms.storm;
   tank.bypassCap = perms.uncapped ? 9999 : 100;
   // Shards and unlocked caps live with the player (browser / account), the same wallet in Bot Server and here. The client sends it when joining.
+  tank.inventory = cleanInventory(m.inventory);
   if (m.wallet && typeof m.wallet === 'object') {
     tank.shards = Math.max(0, Math.min(1e7, Math.floor(Number(m.wallet.s)) || 0));
     for (const k of L.UPGRADES) tank.caps[k] = Math.max(L.MAX_UPG, Math.min(L.ABS_MAX_UPG, Math.floor(Number(m.wallet.c && m.wallet.c[k])) || L.MAX_UPG));
@@ -221,6 +225,8 @@ async function hello(c, m) {
   }));
 }
 
+function cleanInventory(v) { const o = { chest: 0, super: 0, ultraspiker: 0, tripleRailgun: 0 }; for (const k of Object.keys(o)) o[k] = Math.max(0, Math.min(99999, Math.floor(Number(v && v[k]) || 0))); return o; }
+function sendInventory(c) { c.evq.push({ t: 'inventory', inventory: cleanInventory(c.tank && c.tank.inventory) }); }
 const num = (v, lo, hi, d = 0) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 const targetOf = (v) => (v === 'self' || v === 'bots' ? v : /^\d{1,9}$/.test(String(v)) ? String(v) : 'self');
 
@@ -248,7 +254,8 @@ function onMessage(c, text) {
     case 'up': if (!t.dead && L.UPGRADES.includes(m.k)) t.upgrade(m.k); break;
     case 'upmax': if (!t.dead && L.UPGRADES.includes(m.k)) t.maxUpgrade(m.k); break;       // MAX button: all points into one stat
     case 'cap': if (L.UPGRADES.includes(m.k)) t.buyCap(m.k); break;                // spend shards to raise a stat's cap
-    case 'evo': if (!t.dead && typeof m.c === 'string' && t.evolveOptions().includes(m.c)) t.evolve(m.c); break;
+    case 'evo': if (!t.dead && typeof m.c === 'string' && t.evolveOptions().includes(m.c) && t.evolve(m.c)) sendInventory(c); break;
+    case 'openChest': if (!t.dead && t.inventory && t.inventory.chest > 0) { t.inventory.chest--; const item = ['super', 'ultraspiker', 'tripleRailgun'][Math.floor(Math.random() * 3)]; t.inventory[item]++; sendInventory(c); c.evq.push({ t: 'popup', msg: `You opened a CHEST and found ${item === 'tripleRailgun' ? 'Triple Railgun' : item}!` }); } break;
     case 'reset': if (!t.dead) t.resetBuild(); break;
     case 'respawn': if (t.dead && Date.now() - c.diedAt > 700) { L.spawnHuman(t); c.wasDead = false; } break;
     case 'admin': adminOp(c, m); break;
@@ -285,6 +292,37 @@ function drop(c) {
     L.removeHuman(c.tank);
     log(`- ${c.label}  players: ${players.size}`);
     c.tank = null;
+  }
+}
+
+// Chests are server-owned. Their position, health, and reward are never chosen by a client.
+function spawnChest() {
+  if (chest || Date.now() < nextChestAt) return;
+  const a = Math.random() * Math.PI * 2, r = Math.random() * (L.CFG.ARENA - 35);
+  chest = { id: ++chestSeq, x: Math.cos(a) * r, z: Math.sin(a) * r, hp: CHEST_HP, maxHp: CHEST_HP };
+  log(`chest ${chest.id} spawned`);
+}
+function damageChest() {
+  if (!chest) return;
+  // Bullets that survived the normal simulation can damage the chest. The server removes
+  // each hit bullet and calculates damage from its actual server-side stats.
+  for (let i = L.bullets.length - 1; i >= 0 && chest; i--) {
+    const b = L.bullets[i];
+    if (!b || b.dead || !b.owner || b.owner.dead) continue;
+    const shooter = [...players].find((p) => p.tank === b.owner);
+    if (!shooter) continue; // only real FFA players can claim chests
+    const dx = b.x - chest.x, dz = b.z - chest.z;
+    if (dx * dx + dz * dz > (3.8 + (b.r || 0)) ** 2) continue;
+    const damage = Math.max(1, Number(b.bh) * Number(b.dpb));
+    chest.hp = Math.max(0, chest.hp - (Number.isFinite(damage) ? damage : 1));
+    L.bullets.splice(i, 1);
+    if (chest.hp <= 0) {
+      const owner = b.owner;
+      const winner = shooter;
+      if (winner) { owner.inventory = cleanInventory(owner.inventory); owner.inventory.chest++; sendInventory(winner); winner.evq.push({ t: 'chestReward', item: 'chest', id: chest.id }); }
+      log(`chest ${chest.id} claimed by ${owner.label}: CHEST`);
+      chest = null; nextChestAt = Date.now() + CHEST_INTERVAL;
+    }
   }
 }
 
@@ -342,6 +380,7 @@ function snapshot(c) {
     },
     tk, bl,
   };
+  if (chest && (chest.x - px) ** 2 + (chest.z - pz) ** 2 <= R2) msg.ch = [chest.id, r2(chest.x), r2(chest.z), Math.ceil(chest.hp), chest.maxHp];
   if (tn.length) msg.tn = tn;
   if (bn.length) msg.bn = bn;
   if (sh.length) msg.sh = sh;
@@ -353,6 +392,8 @@ function snapshot(c) {
 
 function step() {
   L.update(DT, L.NO_INPUT);
+  spawnChest();
+  damageChest();
   tick++;
   const evs = L.events;
   if (evs.length) {

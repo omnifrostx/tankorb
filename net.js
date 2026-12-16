@@ -18,9 +18,9 @@ const DEFAULT_STYLE = { body: [0, 0, .7], cap: [0, 0, .5] };
 
 export const state = {
   online: false, ready: false, id: 0, rtt: 0, view: 150, role: '', perms: {},
-  lb: [], players: 0, targets: [], error: '', clean: true,     // clean: false once this run has used the admin panel (it no longer counts for the global leaderboard)
+  lb: [], players: 0, targets: [], error: '', clean: true, chest: null,     // clean: false once this run has used the admin panel (it no longer counts for the global leaderboard)
 };
-export const hooks = { onDisconnect: null };
+export const hooks = { onDisconnect: null, onReward: null };
 
 let ws = null, soloId = null, savedRender = null;
 let myKey = '', srv = null, lastSend = 0, lastShoot = false, pingT = 0, lastView = 0, lastIn = null;
@@ -67,7 +67,7 @@ export function isOnline() { return state.online; }
 export function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
 // Resolves when the server has accepted you AND the first snapshot has arrived (you are in the world).
-export function connect(url, { name, token, wallet }) {
+export function connect(url, { name, token, wallet, inventory }) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const w = new WebSocket(url);
@@ -80,7 +80,7 @@ export function connect(url, { name, token, wallet }) {
       reject(new Error(msg));
     };
     const timer = setTimeout(() => fail('Connection timed out. Is the game server running?'), 60000);   // free hosts can take ~50 s to wake up
-    w.onopen = () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, fp: fingerprint(), name, token: token || undefined, wallet }));
+    w.onopen = () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, fp: fingerprint(), name, token: token || undefined, wallet, inventory }));
     w.onerror = () => fail("Couldn't reach the game server.");
     w.onclose = (ev) => {
       if (!settled) return fail("Couldn't reach the game server.");
@@ -115,7 +115,7 @@ function enter(m) {
   for (const mp of [remote, bmap, bstatic, smap]) mp.clear();
   player.id = m.id; player.label = m.label; player.verified = !!m.verified; player.isPlayer = true;
   player.dead = true;                                   // alive as soon as the first snapshot says so
-  Object.assign(state, { online: true, ready: false, id: m.id, view: m.view, role: m.role || '', perms: m.perms || {}, error: '', targets: [], lb: [], clean: true });
+  Object.assign(state, { online: true, ready: false, chest: null, id: m.id, view: m.view, role: m.role || '', perms: m.perms || {}, error: '', targets: [], lb: [], clean: true });
   myKey = ''; srv = null; lastSend = 0; pingT = 0; lastView = 0; lastIn = null;
 }
 
@@ -123,7 +123,7 @@ function enter(m) {
 export function leave() {
   if (ws) { ws.onclose = null; ws.onmessage = null; try { ws.close(); } catch (e) { /* ignore */ } ws = null; }
   const was = state.online || state.ready;
-  state.online = false; state.ready = false;
+  state.online = false; state.ready = false; state.chest = null;
   for (const mp of [remote, bmap, bstatic, smap]) mp.clear();
   if (was) {
     L.clearWorld();
@@ -223,10 +223,11 @@ function applySnapshot(m) {
       smap.set(id, s); loaded.add(s);
     } else { s.x = x; s.z = z; s.rot = rot; s.vx = vx; s.vz = vz; s.spin = spin; if (hp !== undefined) s.hp = hp; }
   }
+  state.chest = m.ch ? { id: m.ch[0], x: m.ch[1], z: m.ch[2], hp: m.ch[3], maxHp: m.ch[4] } : null;
   if (m.shx) for (const id of m.shx) { const s = smap.get(id); if (s) { loaded.delete(s); smap.delete(id); } }
 
   // --- things that happened, board, admin info ---
-  if (m.ev) for (const e of m.ev) { if (e.t === 'popup') L.addPopup(e.msg); else L.events.push(e); }
+  if (m.ev) for (const e of m.ev) { if (e.t === 'popup') L.addPopup(e.msg); else if (e.t === 'inventory') { if (hooks.onReward) hooks.onReward({ inventory: e.inventory }); } else if (e.t === 'chestReward') { L.addPopup('A CHEST was added to your inventory!'); } else L.events.push(e); }
   if (m.lb) { state.lb = m.lb; state.players = m.on; }
 }
 
@@ -299,6 +300,7 @@ export function tick(dt, inp) {
 export const upgrade = (k) => send({ t: 'up', k });
 export const upgradeMax = (k) => send({ t: 'upmax', k });
 export const evolve = (c) => send({ t: 'evo', c });
+export const openChest = () => send({ t: 'openChest' });
 export const buyCap = (k) => send({ t: 'cap', k });
 export const reset = () => send({ t: 'reset' });
 export const respawn = () => send({ t: 'respawn' });

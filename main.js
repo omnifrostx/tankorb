@@ -50,11 +50,53 @@ function syncWalletOwner() {
   lastWallet = '';
   saveWallet();
 }
+const INVENTORY_KEY = 'tankorbInventory:';
+let inventoryOwner = 'guest';
+let inventory = { chest: 0, super: 0, ultraspiker: 0, tripleRailgun: 0 };
+const cleanInventory = (v) => ({ chest: Math.max(0, Math.floor(Number(v && v.chest) || 0)), super: Math.max(0, Math.floor(Number(v && v.super) || 0)), ultraspiker: Math.max(0, Math.floor(Number(v && v.ultraspiker) || 0)), tripleRailgun: Math.max(0, Math.floor(Number(v && v.tripleRailgun) || 0)) });
+function saveInventory() {
+  try { localStorage.setItem(INVENTORY_KEY + inventoryOwner, JSON.stringify(inventory)); } catch (e) {}
+  if (inventoryOwner !== 'guest') Acc.saveInventory(inventory);
+  updateInventoryUI();
+}
+function updateInventoryUI() {
+  const el = document.getElementById('inventoryItems'); if (!el) return;
+  const rows = [['chest','CHEST'],['super','Super'],['ultraspiker','Ultraspiker'],['tripleRailgun','Triple Railgun']];
+  el.innerHTML = rows.map(([k,n]) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 2px;border-bottom:1px solid #dfc98e"><span>${n}</span><span><b>x${inventory[k] || 0}</b>${k === 'chest' ? ' <button id="openChestBtn" style="margin-left:8px" '+((inventory.chest > 0) ? '' : 'disabled')+'>Open</button>' : ''}</span></div>`).join('');
+  const open = el.querySelector('#openChestBtn'); if (open) open.addEventListener('click', () => { if (inventory.chest > 0 && Net.state.online) Net.openChest(); else if (inventory.chest > 0) { inventory.chest--; const item = ['super','ultraspiker','tripleRailgun'][Math.floor(Math.random()*3)]; inventory[item]++; player.inventory = inventory; saveInventory(); } });
+}
+function loadInventory(owner, data) {
+  inventoryOwner = owner;
+  if (data && Object.values(cleanInventory(data)).some((n) => n > 0)) inventory = cleanInventory(data);
+  else {
+    try { inventory = cleanInventory(JSON.parse(localStorage.getItem(INVENTORY_KEY + owner) || (owner !== 'guest' ? localStorage.getItem(INVENTORY_KEY + 'guest') : '{}') || '{}')); }
+    catch (e) { inventory = cleanInventory(null); }
+    if (owner !== 'guest' && Object.values(inventory).some((n) => n > 0)) saveInventory();
+  }
+  player.inventory = inventory;
+  updateInventoryUI();
+}
+Net.hooks.onReward = (data) => { if (data && typeof data === 'object' && data.inventory) { inventory = cleanInventory(data.inventory); player.inventory = inventory; saveInventory(); } else if (data === 'chest') { inventory.chest = (inventory.chest || 0) + 1; player.inventory = inventory; saveInventory(); } };
+loadInventory('guest');
 let boardLevel = 0, boardT = 0;
 
 const ARENA = CFG.ARENA;
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// Inventory panel (FFA chest rewards).
+const invButton = document.createElement('button'); invButton.id = 'inventoryBtn'; invButton.className = 'interactive'; invButton.textContent = 'Inventory';
+Object.assign(invButton.style, { position:'fixed', top:'12px', right:'14px', zIndex:'12', padding:'9px 14px', borderRadius:'9px', border:'2px solid #9a6a20', background:'#f6c65b', color:'#35220a', fontWeight:'800', cursor:'pointer' });
+document.body.appendChild(invButton);
+const invPanel = document.createElement('div'); invPanel.id = 'inventoryPanel';
+Object.assign(invPanel.style, { display:'none', position:'fixed', top:'58px', right:'14px', zIndex:'30', width:'230px', padding:'14px', borderRadius:'12px', border:'2px solid #9a6a20', background:'#fff7df', color:'#38270d', boxShadow:'0 8px 30px #0004', fontFamily:'Arial,sans-serif' });
+invPanel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:18px">Inventory</b><button id="inventoryClose" style="border:0;background:transparent;font-size:20px;cursor:pointer">×</button></div><div id="inventoryItems"></div><small style="display:block;margin-top:10px">Chest rewards are saved to your account when signed in.</small>';
+document.body.appendChild(invPanel);
+const chestStatus = document.createElement('div');
+Object.assign(chestStatus.style, { display:'none', position:'fixed', top:'56px', right:'14px', zIndex:'11', padding:'6px 10px', borderRadius:'8px', background:'#fff7df', color:'#38270d', font:'bold 12px Arial', border:'1px solid #9a6a20' });
+document.body.appendChild(chestStatus);
+invButton.addEventListener('click', () => { invPanel.style.display = invPanel.style.display === 'none' ? 'block' : 'none'; updateInventoryUI(); });
+invPanel.querySelector('#inventoryClose').addEventListener('click', () => { invPanel.style.display = 'none'; });
+
 
 // Touch devices (phones / tablets) get on-screen sticks and touch camera controls. This flips automatically
 // if the player starts using a mouse (or a finger) instead, so laptops with touchscreens work both ways.
@@ -207,6 +249,16 @@ const shapeMeshes = L.SHAPE_SPECS.map((sp) => {
   for (const m of [main, outline]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
   return { main, outline, r: sp.r, gBody, gRim, cMain, cRim, pool: [], made: 0 };
 });
+// FFA chest: a distinct gold crate, shown only when the server says it is in view.
+const chestGroup = new THREE.Group();
+const chestBody = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 3.2), new THREE.MeshLambertMaterial({ color: 0xb87919 }));
+chestBody.position.y = 1.1; chestGroup.add(chestBody);
+const chestLid = new THREE.Mesh(new THREE.BoxGeometry(3.35, .55, 3.35), new THREE.MeshLambertMaterial({ color: 0xffc84a }));
+chestLid.position.y = 2.35; chestGroup.add(chestLid);
+const chestBand = new THREE.Mesh(new THREE.BoxGeometry(.42, 2.7, 3.42), new THREE.MeshLambertMaterial({ color: 0xffe28a }));
+chestBand.position.y = 1.25; chestGroup.add(chestBand);
+chestGroup.visible = false; scene.add(chestGroup);
+
 const dummy = new THREE.Object3D();
 const shapeCounts = new Array(shapeMeshes.length).fill(0);
 
@@ -1074,7 +1126,7 @@ function setEvoOpen(open, quiet = false) {
 function pickEvolution(c) {
   if (phase !== 'playing' || player.dead || !player.evolveOptions().includes(c)) return;
   if (Net.state.online) Net.evolve(c);            // the server does it; its answer arrives with the next snapshot
-  else { player.evolve(c); cache.delete('evoKey'); }
+  else { player.evolve(c); inventory = cleanInventory(player.inventory); saveInventory(); cache.delete('evoKey'); }
 }
 // spend an upgrade point (online it is applied right away here too; the server's next snapshot corrects it if it disagrees)
 function doUpgrade(k) {
@@ -1112,7 +1164,7 @@ async function startOnline(name) {
   const wake = setTimeout(() => Menu.setBusy(true, 'Connecting… the server may be waking up'), 6000);   // free hosts sleep when idle
   try {
     const token = await Acc.getIdToken();                          // signed-in players prove who they are; guests just send a name
-    await Net.connect(serverUrl(), { name, token, wallet: walletNow() });
+    await Net.connect(serverUrl(), { name, token, wallet: walletNow(), inventory });
   } catch (err) {
     clearTimeout(wake);
     const hint = !SERVER_URL && /github\.io$/.test(location.hostname) ? ' This page is on GitHub Pages: set SERVER_URL in server-config.js.' : '';
@@ -1300,6 +1352,8 @@ function syncIdentity() { if (!Net.state.online) player.verified = !!(Acc.state.
 let lastStorm = false;
 Acc.onChange(() => {
   syncWalletOwner();
+  const owner = Acc.state.user ? Acc.state.user.uid : 'guest';
+  if (Acc.state.ready && owner !== inventoryOwner && (owner === 'guest' || Acc.state.walletLoaded)) loadInventory(owner, owner !== 'guest' ? Acc.state.inventory : null);
   const panel = hasPanelAccess(), storm = Acc.can('storm');
   const god = Acc.can('god');                                 // god mode is owner-only
   if (!Net.state.online) {                                    // offline these flags are ours; online the server decides them
@@ -1965,6 +2019,11 @@ function frame(now) {
   camera.updateMatrixWorld();
   placeCrosshair(fwd);
   syncShapes();
+  const chestNow = Net.state.online ? Net.state.chest : null;
+  chestGroup.visible = !!chestNow;
+  if (chestNow) { chestGroup.position.set(chestNow.x, 0, chestNow.z); chestGroup.rotation.y = Math.sin(performance.now() * .001) * .08; }
+  chestStatus.style.display = chestNow ? 'block' : 'none';
+  if (chestNow) chestStatus.textContent = `CHEST · ${Math.ceil(chestNow.hp).toLocaleString()} / ${chestNow.maxHp.toLocaleString()} HP`;
   syncBullets();
   updateBreath(dt);
   syncTanks(dt);
