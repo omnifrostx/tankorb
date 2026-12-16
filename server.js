@@ -279,6 +279,10 @@ function adminOp(c, m) {
     case 'bypass': t.bypass = !!m.on; break;
     case 'god': if (c.perms.god) t.god = !!m.on; break;
     case 'spawn': L.adminSpawnBots(m.count, m.xp, String(m.cls || 'random'), t, m.stats); break;
+    case 'chest':
+      if (spawnChest(true)) c.evq.push({ t: 'popup', msg: 'An admin spawned a chest on the map!' });
+      else c.evq.push({ t: 'popup', msg: 'A chest is already on the map.' });
+      break;
     case 'clear': L.adminClearBots(); break;
     default: return;
   }
@@ -296,11 +300,12 @@ function drop(c) {
 }
 
 // Chests are server-owned. Their position, health, and reward are never chosen by a client.
-function spawnChest() {
-  if (chest || Date.now() < nextChestAt) return;
+function spawnChest(force = false) {
+  if (chest || (!force && Date.now() < nextChestAt)) return false;
   const a = Math.random() * Math.PI * 2, r = Math.random() * (L.CFG.ARENA - 35);
   chest = { id: ++chestSeq, x: Math.cos(a) * r, z: Math.sin(a) * r, hp: CHEST_HP, maxHp: CHEST_HP };
-  log(`chest ${chest.id} spawned`);
+  log(`chest ${chest.id} spawned${force ? ' (admin)' : ''}`);
+  return true;
 }
 function damageChest() {
   if (!chest) return;

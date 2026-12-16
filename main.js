@@ -1439,6 +1439,10 @@ $('admSpawn').addEventListener('click', () => {
   if (admDo('spawn', { count: $('admBotCount').value, xp: $('admBotXp').value, cls: admSel.value, stats }, () => L.adminSpawnBots($('admBotCount').value, $('admBotXp').value, admSel.value, undefined, stats))) Snd.upgrade();
 });
 $('admClear').addEventListener('click', () => { admDo('clear', {}, () => L.adminClearBots()); });
+$('admSpawnChest').addEventListener('click', () => {
+  if (Net.state.online) Net.admin('chest');
+  else L.addPopup('Spawn Chest is only available in an online server.');
+});
 for (const [inp, btn] of [['admXp', 'admXpBtn'], ['admLvl', 'admLvlBtn'], ['admPts', 'admPtsBtn'], ['admBotCount', 'admSpawn'], ['admBotXp', 'admSpawn'], ...[0, 1, 2, 3, 4, 5].map((i) => ['admBu' + i, 'admSpawn'])]) {
   $(inp).addEventListener('keydown', (e) => { if (e.key === 'Enter') $(btn).click(); });
 }
