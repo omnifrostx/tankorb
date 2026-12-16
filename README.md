@@ -32,6 +32,15 @@
   Bullets pop on walls; tanks and shapes slide along them.
 - **XP**: square 45, triangle 100, pentagon 300, hexagon 1,400, alpha 10,000. Level 200 takes about 3.5 million XP in total. Evolution levels:
   15, 30, 45, 60, 75, 90, 100, 110, and ULTRA at 130.
+- **Chest & Bag** (FFA Online): every 5 minutes a gold chest spawns somewhere clear of walls. It is a square crate **2x as wide as the yellow omega cube** with
+  75,000 HP (5x the omega), glows, has a light beam, and shows as a pulsing gold square on the minimap for everyone. Whoever lands the last hit gets a Chest.
+  Press **B** (or the Bag button) to open the Bag: the Tanks tab lists what you own with rarity and value, the Chests tab has the Open button.
+  The server rolls the prize. Edit `items.js` to add items, change rarity / value (`rap`) or change drop chances (`weight`).
+  **Inventories are server-owned.** The server ignores whatever inventory a client claims. Signed-in players' items live in Firestore `inventories/{uid}`
+  (locked to all clients in `firestore.rules`) and are read and written by `server.js` with a service account: set env `FIREBASE_SERVICE_ACCOUNT` (the JSON text)
+  or `FIREBASE_SERVICE_ACCOUNT_FILE` (a path), and publish the new rules. Without it, accounts and guests start empty and keep prizes only for that session.
+  Bot Server items are a separate, browser-only sandbox (localStorage); they are never saved to Firebase or used online.
+  Chest size and HP: `CHEST_SIZE` / `CHEST_HP` in `logic.js`.
 - **Admin panel** (top-right, under the leaderboard): give any amount of XP or upgrade points, bypass the per-stat limit, spawn bots with
   any XP and any tank, remove spawned bots, god mode. It is open to everyone for now; set `ADMIN_ENABLED` in `main.js` (and the checks in the
   `admin...` functions in `logic.js`) when you add accounts.

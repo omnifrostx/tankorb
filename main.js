@@ -6,6 +6,8 @@ import * as Menu from './menu.js';
 import * as Acc from './accounts.js';
 import * as Net from './net.js';
 import { serverUrl, SERVER_URL } from './server-config.js';
+import { ITEMS, cleanInventory, rollChest } from './items.js';
+import { createBag } from './bag.js';
 
 const { CFG, CLASSES, G, tanks, bullets, loaded, player, UPGRADES, UPGRADE_NAMES, MAX_UPG, ABS_MAX_UPG } = L;
 const TESTING_MODE = new URLSearchParams(location.search).get('mode') === 'testing';
@@ -52,50 +54,65 @@ function syncWalletOwner() {
 }
 const INVENTORY_KEY = 'tankorbInventory:';
 let inventoryOwner = 'guest';
-let inventory = { chest: 0, super: 0, ultraspiker: 0, tripleRailgun: 0 };
-const cleanInventory = (v) => ({ chest: Math.max(0, Math.floor(Number(v && v.chest) || 0)), super: Math.max(0, Math.floor(Number(v && v.super) || 0)), ultraspiker: Math.max(0, Math.floor(Number(v && v.ultraspiker) || 0)), tripleRailgun: Math.max(0, Math.floor(Number(v && v.tripleRailgun) || 0)) });
+let inventory = cleanInventory(null);
+let bag = null;   // the Bag screen (bag.js), created below
 function saveInventory() {
   try { localStorage.setItem(INVENTORY_KEY + inventoryOwner, JSON.stringify(inventory)); } catch (e) {}
-  if (inventoryOwner !== 'guest') Acc.saveInventory(inventory);
   updateInventoryUI();
 }
-function updateInventoryUI() {
-  const el = document.getElementById('inventoryItems'); if (!el) return;
-  const rows = [['chest','CHEST'],['super','Super'],['ultraspiker','Ultraspiker'],['tripleRailgun','Triple Railgun']];
-  el.innerHTML = rows.map(([k,n]) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 2px;border-bottom:1px solid #dfc98e"><span>${n}</span><span><b>x${inventory[k] || 0}</b>${k === 'chest' ? ' <button id="openChestBtn" style="margin-left:8px" '+((inventory.chest > 0) ? '' : 'disabled')+'>Open</button>' : ''}</span></div>`).join('');
-  const open = el.querySelector('#openChestBtn'); if (open) open.addEventListener('click', () => { if (inventory.chest > 0 && Net.state.online) Net.openChest(); else if (inventory.chest > 0) { inventory.chest--; const item = ['super','ultraspiker','tripleRailgun'][Math.floor(Math.random()*3)]; inventory[item]++; player.inventory = inventory; saveInventory(); } });
+function updateInventoryUI() { if (bag) bag.refresh(); }
+// the Open button in the Bag: online the server rolls the prize; offline we roll it here
+function openChestFromBag() {
+  if (Net.state.online) { if (serverInventory && serverInventory.chest > 0) Net.openChest(); return; }
+  if (inventory.chest <= 0) return;
+  const item = rollChest();
+  inventory.chest--; inventory[item]++; player.inventory = inventory; saveInventory();
+  L.addPopup(`You opened a CHEST and found ${ITEMS[item].name}!`);
 }
-function loadInventory(owner, data) {
+// Bot Server items live ONLY in this browser (localStorage). They are never sent to Firebase or to the online server.
+function loadInventory(owner) {
   inventoryOwner = owner;
-  if (data && Object.values(cleanInventory(data)).some((n) => n > 0)) inventory = cleanInventory(data);
-  else {
+  {
     try { inventory = cleanInventory(JSON.parse(localStorage.getItem(INVENTORY_KEY + owner) || (owner !== 'guest' ? localStorage.getItem(INVENTORY_KEY + 'guest') : '{}') || '{}')); }
     catch (e) { inventory = cleanInventory(null); }
     if (owner !== 'guest' && Object.values(inventory).some((n) => n > 0)) saveInventory();
   }
-  player.inventory = inventory;
-  updateInventoryUI();
+  player.inventory = Net.state.online && serverInventory ? serverInventory : inventory;
+  if (bag) bag.sync();
 }
-Net.hooks.onReward = (data) => { if (data && typeof data === 'object' && data.inventory) { inventory = cleanInventory(data.inventory); player.inventory = inventory; saveInventory(); } else if (data === 'chest') { inventory.chest = (inventory.chest || 0) + 1; player.inventory = inventory; saveInventory(); } };
+// Online, the inventory belongs to the server: it is shown from what the server sends and is never saved or sent back.
+// (The offline `inventory` above is only for Bot Server and is stored in this browser.)
+let serverInventory = null;
+Net.hooks.onReward = (data) => {
+  if (!Net.state.online || !data || typeof data !== 'object' || !data.inventory) return;
+  serverInventory = cleanInventory(data.inventory); player.inventory = serverInventory;
+  if (bag) bag.refresh();
+};
 loadInventory('guest');
 let boardLevel = 0, boardT = 0;
 
 const ARENA = CFG.ARENA;
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-// Inventory panel (FFA chest rewards).
-const invButton = document.createElement('button'); invButton.id = 'inventoryBtn'; invButton.className = 'interactive'; invButton.textContent = 'Inventory';
-Object.assign(invButton.style, { position:'fixed', top:'12px', right:'14px', zIndex:'12', padding:'9px 14px', borderRadius:'9px', border:'2px solid #9a6a20', background:'#f6c65b', color:'#35220a', fontWeight:'800', cursor:'pointer' });
-document.body.appendChild(invButton);
-const invPanel = document.createElement('div'); invPanel.id = 'inventoryPanel';
-Object.assign(invPanel.style, { display:'none', position:'fixed', top:'58px', right:'14px', zIndex:'30', width:'230px', padding:'14px', borderRadius:'12px', border:'2px solid #9a6a20', background:'#fff7df', color:'#38270d', boxShadow:'0 8px 30px #0004', fontFamily:'Arial,sans-serif' });
-invPanel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:18px">Inventory</b><button id="inventoryClose" style="border:0;background:transparent;font-size:20px;cursor:pointer">×</button></div><div id="inventoryItems"></div><small style="display:block;margin-top:10px">Chest rewards are saved to your account when signed in.</small>';
-document.body.appendChild(invPanel);
-const chestStatus = document.createElement('div');
-Object.assign(chestStatus.style, { display:'none', position:'fixed', top:'56px', right:'14px', zIndex:'11', padding:'6px 10px', borderRadius:'8px', background:'#fff7df', color:'#38270d', font:'bold 12px Arial', border:'1px solid #9a6a20' });
-document.body.appendChild(chestStatus);
-invButton.addEventListener('click', () => { invPanel.style.display = invPanel.style.display === 'none' ? 'block' : 'none'; updateInventoryUI(); });
-invPanel.querySelector('#inventoryClose').addEventListener('click', () => { invPanel.style.display = 'none'; });
+// The Bag (inventory screen). Layout and styling live in bag.js.
+bag = createBag({
+  getInventory: () => (Net.state.online && serverInventory ? serverInventory : inventory),
+  getName: () => { try { return Menu.playerName() || (Acc.state.profile && Acc.state.profile.username) || 'Guest'; } catch (e) { return 'Guest'; } },
+  drawIcon: (cv, key, item) => drawItemIcon(cv, key, item),
+  onOpenChest: openChestFromBag,
+});
+
+// Chest HUD: a gold health bar under the Bag button while a chest is on the map (the server tells every player where it is)
+const chestStyle = document.createElement('style');
+chestStyle.textContent = `#chestHud{display:none;position:fixed;top:62px;right:14px;z-index:11;width:210px;padding:6px 10px 8px;border-radius:11px;border:3px solid #7a4a08;background:linear-gradient(#ffe27a,#f2b53a);color:#3b2400;font:700 13px Fredoka,Arial,sans-serif;box-shadow:0 3px 0 #7a4a08,0 6px 12px #0004;pointer-events:none}
+#chestHud .row{display:flex;justify-content:space-between;gap:8px}
+#chestHud .bar{margin-top:4px;height:12px;border-radius:7px;background:#5b3a08;border:2px solid #3b2400;overflow:hidden}
+#chestHud .bar i{display:block;height:100%;width:100%;background:linear-gradient(#fff4b0,#ffb81f);transition:width .15s}`;
+document.head.appendChild(chestStyle);
+const chestHud = document.createElement('div'); chestHud.id = 'chestHud';
+chestHud.innerHTML = '<div class="row"><span>CHEST</span><span class="d"></span></div><div class="row"><span class="h"></span></div><div class="bar"><i></i></div>';
+document.body.appendChild(chestHud);
+const chestHudD = chestHud.querySelector('.d'), chestHudH = chestHud.querySelector('.h'), chestHudBar = chestHud.querySelector('.bar i');
 
 
 // Touch devices (phones / tablets) get on-screen sticks and touch camera controls. This flips automatically
@@ -249,15 +266,53 @@ const shapeMeshes = L.SHAPE_SPECS.map((sp) => {
   for (const m of [main, outline]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
   return { main, outline, r: sp.r, gBody, gRim, cMain, cRim, pool: [], made: 0 };
 });
-// FFA chest: a distinct gold crate, shown only when the server says it is in view.
+// FFA chest: a gold crate exactly 2x the width of the yellow omega cube (L.CHEST_SIZE), with a glowing outline, a pulsing
+// light on the ground and a tall beam of light so it can be spotted from far away. It is only drawn while the server has one.
+const CHEST_S = L.CHEST_SIZE, CHEST_H = CHEST_S * .46;
 const chestGroup = new THREE.Group();
-const chestBody = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 3.2), new THREE.MeshLambertMaterial({ color: 0xb87919 }));
-chestBody.position.y = 1.1; chestGroup.add(chestBody);
-const chestLid = new THREE.Mesh(new THREE.BoxGeometry(3.35, .55, 3.35), new THREE.MeshLambertMaterial({ color: 0xffc84a }));
-chestLid.position.y = 2.35; chestGroup.add(chestLid);
-const chestBand = new THREE.Mesh(new THREE.BoxGeometry(.42, 2.7, 3.42), new THREE.MeshLambertMaterial({ color: 0xffe28a }));
-chestBand.position.y = 1.25; chestGroup.add(chestBand);
+const chestMats = [];
+const chestPart = (w, h, d, color, x, y, z, glow = .08) => {
+  const m = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow });
+  chestMats.push([m, glow]);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); mesh.position.set(x, y, z); chestGroup.add(mesh); return mesh;
+};
+chestPart(CHEST_S, CHEST_H * .62, CHEST_S, 0xc98a1c, 0, CHEST_H * .31, 0);                                        // wooden body
+chestPart(CHEST_S * 1.04, CHEST_H * .38, CHEST_S * 1.04, 0xffc84a, 0, CHEST_H * .62 + CHEST_H * .19, 0, .12);      // lid
+for (const sx of [-1, 1]) chestPart(CHEST_S * .12, CHEST_H * 1.02, CHEST_S * 1.07, 0xffe28a, sx * CHEST_S * .3, CHEST_H * .51, 0, .14);   // gold straps
+chestPart(CHEST_S * .17, CHEST_H * .36, CHEST_S * .06, 0xfff3b0, 0, CHEST_H * .66, CHEST_S * .54, .2);            // lock plate
+const chestOutline = new THREE.Mesh(new THREE.BoxGeometry(CHEST_S * 1.1, CHEST_H * 1.12, CHEST_S * 1.1),
+  new THREE.MeshBasicMaterial({ color: 0xffd34d, side: THREE.BackSide, transparent: true, opacity: .9 }));
+chestOutline.position.y = CHEST_H * .5; chestGroup.add(chestOutline);                                              // glowing rim
+const glowTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,214,90,.55)'); gr.addColorStop(.5, 'rgba(255,180,40,.25)'); gr.addColorStop(1, 'rgba(255,170,30,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(cv);
+})();
+const chestHalo = new THREE.Mesh(new THREE.PlaneGeometry(CHEST_S * 2.6, CHEST_S * 2.6),
+  new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+chestHalo.rotation.x = -Math.PI / 2; chestHalo.position.y = .12; chestGroup.add(chestHalo);
+const chestBeamMat = new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+const chestBeam = new THREE.Mesh(new THREE.CylinderGeometry(CHEST_S * .09, CHEST_S * .2, 160, 20, 1, true), chestBeamMat);
+chestBeam.position.y = 80; chestGroup.add(chestBeam);
 chestGroup.visible = false; scene.add(chestGroup);
+function updateChest(ch, t) {
+  chestGroup.visible = !!ch;
+  if (!ch) { chestHud.style.display = 'none'; return; }
+  const pulse = .5 + .5 * Math.sin(t * .004);
+  chestGroup.position.set(ch.x, 0, ch.z);
+  chestGroup.rotation.y = 0;                                   // stays square to the map: the server hit box is an unrotated square
+  for (const [m, base] of chestMats) m.emissiveIntensity = base + pulse * .12;
+  chestOutline.material.opacity = .55 + pulse * .4;
+  chestHalo.scale.setScalar(.92 + pulse * .16); chestHalo.material.opacity = .45 + pulse * .35;
+  chestBeamMat.opacity = .09 + pulse * .08;
+  chestHud.style.display = phase === 'playing' ? 'block' : 'none';
+  const dist = Math.hypot(ch.x - player.px, ch.z - player.pz);
+  chestHudD.textContent = Math.round(dist) + ' away';
+  chestHudH.textContent = `${Math.ceil(ch.hp).toLocaleString()} / ${ch.maxHp.toLocaleString()} HP`;
+  chestHudBar.style.width = Math.max(0, Math.min(100, ch.hp / ch.maxHp * 100)) + '%';
+}
 
 const dummy = new THREE.Object3D();
 const shapeCounts = new Array(shapeMeshes.length).fill(0);
@@ -1164,7 +1219,7 @@ async function startOnline(name) {
   const wake = setTimeout(() => Menu.setBusy(true, 'Connecting… the server may be waking up'), 6000);   // free hosts sleep when idle
   try {
     const token = await Acc.getIdToken();                          // signed-in players prove who they are; guests just send a name
-    await Net.connect(serverUrl(), { name, token, wallet: walletNow(), inventory });
+    await Net.connect(serverUrl(), { name, token, wallet: walletNow() });
   } catch (err) {
     clearTimeout(wake);
     const hint = !SERVER_URL && /github\.io$/.test(location.hostname) ? ' This page is on GitHub Pages: set SERVER_URL in server-config.js.' : '';
@@ -1189,6 +1244,7 @@ async function startOnline(name) {
 // back to the offline world (used when leaving a server or when the connection drops)
 function leaveOnline() {
   Net.leave();
+  serverInventory = null; player.inventory = inventory; if (bag) bag.sync();
   L.initWorld();
   buildWalls();
   awaitSpawn = false;
@@ -1227,10 +1283,12 @@ function toggleSettings(open) {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') { if (adminOpen) setAdminOpen(false); else if (!Menu.closeTopModal()) toggleSettings(); return; }
+  if (e.code === 'Escape') { if (bag && bag.isOpen()) bag.close(); else if (adminOpen) setAdminOpen(false); else if (!Menu.closeTopModal()) toggleSettings(); return; }
   const tag = e.target && e.target.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;    // typing in a box (name, admin panel, settings)
   if (settingsOpen || Menu.modalOpen()) return;
+  if (e.code === 'KeyB' && !e.repeat) { bag.toggle(); return; }
+  if (bag && bag.isOpen()) return;                                        // the Bag is open: no game keys
   if (e.code === 'Space') e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
@@ -1353,7 +1411,7 @@ let lastStorm = false;
 Acc.onChange(() => {
   syncWalletOwner();
   const owner = Acc.state.user ? Acc.state.user.uid : 'guest';
-  if (Acc.state.ready && owner !== inventoryOwner && (owner === 'guest' || Acc.state.walletLoaded)) loadInventory(owner, owner !== 'guest' ? Acc.state.inventory : null);
+  if (Acc.state.ready && owner !== inventoryOwner) loadInventory(owner);
   const panel = hasPanelAccess(), storm = Acc.can('storm');
   const god = Acc.can('god');                                 // god mode is owner-only
   if (!Net.state.online) {                                    // offline these flags are ours; online the server decides them
@@ -1530,16 +1588,18 @@ const capRows = UPGRADES.map((k) => {
 // ---- tank pictures for the evolve cards: a top-down drawing built from the class data ----
 const hexCss = (h) => '#' + h.toString(16).padStart(6, '0');
 // Mythic tanks (flag `mythic` in tree.js) get a glossy red frame, a red dome and a blue scalloped ring with a cup for every barrel.
-function drawMythicIcon(cv, c) {
+function drawMythicIcon(cv, c, bare) {
   const ctx = cv.getContext('2d'), W = cv.width, cx = W / 2, cy = W / 2, S = W / 2 / 2.75;
   ctx.clearRect(0, 0, W, W);
   const frame = (inset) => { ctx.beginPath(); ctx.roundRect(inset, inset, W - inset * 2, W - inset * 2, W * .16); };
+  if (!bare) {
   frame(W * .02);                                                      // red frame: dark outline, bright rim, deep red glow inside
-  const bg = ctx.createRadialGradient(cx, cy, W * .08, cx, cy, W * .72);
-  bg.addColorStop(0, '#e32b2b'); bg.addColorStop(.6, '#a3121a'); bg.addColorStop(1, '#5a070c');
-  ctx.fillStyle = bg; ctx.fill();
-  ctx.lineWidth = W * .05; ctx.strokeStyle = '#2a0408'; ctx.stroke();
-  frame(W * .05); ctx.lineWidth = W * .025; ctx.strokeStyle = '#ff5a4d'; ctx.stroke();
+    const bg = ctx.createRadialGradient(cx, cy, W * .08, cx, cy, W * .72);
+    bg.addColorStop(0, '#e32b2b'); bg.addColorStop(.6, '#a3121a'); bg.addColorStop(1, '#5a070c');
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.lineWidth = W * .05; ctx.strokeStyle = '#2a0408'; ctx.stroke();
+    frame(W * .05); ctx.lineWidth = W * .025; ctx.strokeStyle = '#ff5a4d'; ctx.stroke();
+  }
   const R = 1.62 * S, n = c.barrels.length, a0 = c.barrels.map((b) => b[1] * Math.PI / 180);
   const circ = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; circ(cx + Math.sin(a) * R * .98, cy - Math.cos(a) * R * .98, .3 * S, '#3f78c9'); }   // scalloped rim
@@ -1557,8 +1617,18 @@ function drawMythicIcon(cv, c) {
   circ(cx, cy, 1.1 * S, dome);
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(cx - .38 * S, cy - .48 * S, .34 * S, .2 * S, -.6, 0, Math.PI * 2); ctx.fill();   // gloss
 }
-function drawTankIcon(cv, key) {
-  if (CLASSES[key] && CLASSES[key].mythic) return drawMythicIcon(cv, CLASSES[key]);
+// Bag pictures: no frame (the card is the frame). Secret items are drawn as a black silhouette with a magenta glow.
+function drawItemIcon(cv, key, item) {
+  if (!item || item.rarity !== 'secret') return drawTankIcon(cv, key, true);
+  const tmp = document.createElement('canvas'); tmp.width = cv.width; tmp.height = cv.height;
+  drawTankIcon(tmp, key, true);
+  const t = tmp.getContext('2d'); t.globalCompositeOperation = 'source-atop'; t.fillStyle = 'rgba(12,6,20,.86)'; t.fillRect(0, 0, tmp.width, tmp.height);
+  const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height);
+  c.shadowColor = '#ff2bd6'; c.shadowBlur = cv.width * .07;
+  c.drawImage(tmp, 0, 0); c.drawImage(tmp, 0, 0);
+}
+function drawTankIcon(cv, key, bare) {
+  if (CLASSES[key] && CLASSES[key].mythic) return drawMythicIcon(cv, CLASSES[key], bare);
   const ctx = cv.getContext('2d');
   const W = cv.width, cx = W / 2, cy = W / 2, S = W / 2 / 2.75;       // 2.75 world units fit from the centre to the edge
   const c = CLASSES[key], st = L.PLAYER_STYLE;
@@ -1927,6 +1997,12 @@ function drawMap() {
     mapCtx.lineTo(mx(w.x - ux + vx), mx(w.z - uz + vz));
     mapCtx.closePath(); mapCtx.fill();
   }
+  const mch = Net.state.online ? Net.state.chest : null;          // the chest: a pulsing gold square, visible from anywhere
+  if (mch) {
+    const sz = 8 + 3 * Math.sin(performance.now() * .006);
+    mapCtx.fillStyle = '#ffc933'; mapCtx.strokeStyle = '#fff'; mapCtx.lineWidth = 2;
+    mapCtx.fillRect(mx(mch.x) - sz / 2, mx(mch.z) - sz / 2, sz, sz); mapCtx.strokeRect(mx(mch.x) - sz / 2, mx(mch.z) - sz / 2, sz, sz);
+  }
   mapCtx.fillStyle = '#ff5a4f';
   for (const t of tanks) if (t !== player) { mapCtx.beginPath(); mapCtx.arc(mx(t.px), mx(t.pz), 2.5, 0, 7); mapCtx.fill(); }
   if (!player.dead) {
@@ -2023,11 +2099,7 @@ function frame(now) {
   camera.updateMatrixWorld();
   placeCrosshair(fwd);
   syncShapes();
-  const chestNow = Net.state.online ? Net.state.chest : null;
-  chestGroup.visible = !!chestNow;
-  if (chestNow) { chestGroup.position.set(chestNow.x, 0, chestNow.z); chestGroup.rotation.y = Math.sin(performance.now() * .001) * .08; }
-  chestStatus.style.display = chestNow ? 'block' : 'none';
-  if (chestNow) chestStatus.textContent = `CHEST · ${Math.ceil(chestNow.hp).toLocaleString()} / ${chestNow.maxHp.toLocaleString()} HP`;
+  updateChest(Net.state.online ? Net.state.chest : null, now);
   syncBullets();
   updateBreath(dt);
   syncTanks(dt);

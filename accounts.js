@@ -12,7 +12,7 @@ export const USERNAME_RE = /^[A-Za-z0-9_]{3,14}$/;
 //   profile.verified: has the blue check
 //   needsUsername: signed in but has no profile yet (e.g. sign-up was interrupted)
 export const state = { ready: false, enabled: false, user: null, profile: null, needsUsername: false, staff: null,
-  wallet: null, inventory: {}, walletLoaded: false, walletOk: false, boardBest: 0 };   // wallet: { s: shards, c: caps } from Firestore (null = this account has none yet)   // staff: null | { role }
+  wallet: null, walletLoaded: false, walletOk: false, boardBest: 0 };   // wallet: { s: shards, c: caps } from Firestore (null = this account has none yet)   // staff: null | { role }
 
 const listeners = new Set();
 const emit = () => { for (const f of listeners) { try { f(state); } catch (e) { console.error(e); } } };
@@ -43,7 +43,7 @@ export async function init() {
 async function onAuth(user) {
   if (signingUp) return;                              // signUp() sets the state itself once the username is claimed
   state.user = user; state.profile = null; state.needsUsername = false; state.staff = null; state.ready = true;
-  state.wallet = null; state.inventory = {}; state.walletLoaded = false; state.walletOk = false; state.boardBest = 0;
+  state.wallet = null; state.walletLoaded = false; state.walletOk = false; state.boardBest = 0;
   emit();
   if (user) await loadProfile(user, 0);
 }
@@ -84,13 +84,12 @@ async function loadWallet(user) {
   try {
     const snap = await getDoc(doc(fb.db, 'wallets', user.uid));
     ok = true;
-    if (snap.exists()) { w = { s: num(snap.data().shards), c: snap.data().caps || {} }; state.inventory = cleanInventory(snap.data().inventory); } else state.inventory = {}; 
+    if (snap.exists()) w = { s: num(snap.data().shards), c: snap.data().caps || {} };
   } catch (err) { console.warn('Could not load the shard wallet (are the Firestore rules published?):', err); }
   if (!state.user || state.user.uid !== user.uid) return;
   state.wallet = w; state.walletOk = ok; state.walletLoaded = true;
   emit();
 }
-function cleanInventory(v) { const out = {}; for (const k of ['chest', 'super', 'ultraspiker', 'tripleRailgun']) out[k] = Math.max(0, Math.min(99999, Math.floor(num(v && v[k])))); return out; }
 let walletChain = Promise.resolve();
 export function saveWallet(w) {                          // w = { s, c }
   if (!fb || !state.user || !state.walletOk) return;
@@ -98,13 +97,6 @@ export function saveWallet(w) {                          // w = { s, c }
   walletChain = walletChain.then(() => setDoc(doc(fb.db, 'wallets', uid), { shards: w.s, caps: w.c, updatedAt: serverTimestamp() }, { merge: true })).catch((e) => console.warn('Could not save shards:', e));
 }
 
-export function saveInventory(inventory) {
-  if (!fb || !state.user || !state.walletOk) return;
-  const { doc, setDoc, serverTimestamp } = fb.fsM, uid = state.user.uid;
-  const clean = cleanInventory(inventory);
-  walletChain = walletChain.then(() => setDoc(doc(fb.db, 'wallets', uid), { inventory: clean, updatedAt: serverTimestamp() }, { merge: true }))
-    .catch((e) => console.warn('Could not save inventory:', e));
-}
 
 // ---- global leaderboard: highest level reached in FFA Online (never from Bot Server, never after using the admin panel) ----
 // Firestore collection "leaderboard", document ID = username in lowercase.

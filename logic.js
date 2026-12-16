@@ -151,6 +151,10 @@ export const SHAPE_SPECS = [
   // the jackpot: only spawns in the middle courtyard, glows yellow, and pays more XP than anything else
   { kind: 'omega',    sides: 8, hp: 15000, xp: 50000, hsv: [52, .92, 1],     r: 5.4,  touch: 100, glow: true },
 ];
+// The FFA chest is a crate TWICE the size of the yellow omega cube (its full width is 2 x the omega's width, 2 x 2 x r).
+// The server uses this for hitting it and for where it may spawn; main.js uses it to build the model.
+export const CHEST_SIZE = 2 * 2 * SHAPE_SPECS.find((sp) => sp.kind === 'omega').r;
+export const CHEST_HP = 5 * SHAPE_SPECS.find((sp) => sp.kind === 'omega').hp;   // 5x the omega's health
 export const BOT_NAMES = ['Axiom', 'Blitz', 'Cobalt', 'Dune', 'Echo', 'Flux', 'Gizmo', 'Havoc',
   'Ion', 'Jinx', 'Kilo', 'Lumen', 'Moxie', 'Nova', 'Orbit', 'Pixel'];
 // { body, cap } - coloured body with a contrasting centre cap, like Roblox Tank Game
@@ -323,7 +327,7 @@ function resolveCircle(x, z, r) {
   return wres;
 }
 // a random spot (inside the given box) that is not inside a wall
-function freePos(cx, cz, rx, rz, pad) {
+export function freePos(cx, cz, rx, rz, pad) {
   for (let i = 0; i < 60; i++) {
     const x = cx + rand(-rx, rx), z = cz + rand(-rz, rz);
     if (Math.abs(x) < ARENA - 8 && Math.abs(z) < ARENA - 8 && !touchesWall(x, z, pad)) return { x, z };

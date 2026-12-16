@@ -19,6 +19,7 @@ import * as L from './logic.js';
 import { PROTOCOL, TICK_HZ, SNAP_EVERY, VIEW, fingerprint } from './protocol.js';
 import { permsOf } from './perms.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
+import { ITEMS, cleanInventory, rollChest } from './items.js';
 
 const PORT = Number(process.env.PORT) || 8080;
 const BOTS = Math.max(0, Number(process.env.BOTS ?? 8));
@@ -124,6 +125,65 @@ async function fsGet(docPath, token) {
   return { status: res.status, fields: (body && body.fields) || {} };
 }
 
+// ---------------------------------------------------------------------------
+// Inventories are owned by the SERVER. They live in Firestore collection `inventories/{uid}`, which the rules lock
+// against every client (read and write), and the server reads / writes it with a service account.
+//   env FIREBASE_SERVICE_ACCOUNT       the service-account JSON (as text)   or
+//   env FIREBASE_SERVICE_ACCOUNT_FILE  path to that JSON file
+// Without it, nothing is persisted: signed-in players start empty and keep what they win only until they leave.
+// The client's own idea of its inventory is never read.
+// ---------------------------------------------------------------------------
+let SA = null;
+try {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT || (process.env.FIREBASE_SERVICE_ACCOUNT_FILE ? fs.readFileSync(process.env.FIREBASE_SERVICE_ACCOUNT_FILE, 'utf8') : '');
+  if (raw) SA = JSON.parse(raw);
+} catch (e) { console.error('Bad service account:', e.message); }
+const invPersistent = !!(SA && SA.client_email && SA.private_key && firebaseReady);
+let saToken = { v: '', exp: 0 };
+async function saAccessToken() {
+  if (saToken.v && saToken.exp > Date.now() + 60000) return saToken.v;
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const iat = Math.floor(Date.now() / 1000);
+  const head = b64({ alg: 'RS256', typ: 'JWT' });
+  const claim = b64({ iss: SA.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 });
+  const sig = crypto.createSign('RSA-SHA256').update(`${head}.${claim}`).sign(SA.private_key).toString('base64url');
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${head}.${claim}.${sig}`, signal: AbortSignal.timeout(7000),
+  });
+  const j = await res.json();
+  if (!j.access_token) throw new Error('service account login failed');
+  saToken = { v: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 };
+  return saToken.v;
+}
+const safeUid = (uid) => /^[A-Za-z0-9_-]{6,128}$/.test(uid);
+async function loadInventory(uid) {            // throws if it cannot be read, so we never overwrite a real inventory with an empty one
+  const r = await fsGet(`inventories/${encodeURIComponent(uid)}`, await saAccessToken());
+  if (r.status === 404) return cleanInventory(null);
+  if (r.status !== 200) throw new Error('inventory read failed ' + r.status);
+  const o = {}; for (const k of Object.keys(r.fields)) o[k] = Number(r.fields[k].integerValue);
+  return cleanInventory(o);
+}
+const invChains = new Map();
+function saveInventoryFor(uid, inv) {          // writes are queued per player so they land in order
+  if (!invPersistent || !uid) return;
+  const clean = cleanInventory(inv), keys = Object.keys(clean);
+  const job = async () => {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch(`${FS_BASE}/inventories/${encodeURIComponent(uid)}?${keys.map((k) => 'updateMask.fieldPaths=' + k).join('&')}`, {
+          method: 'PATCH', headers: { Authorization: `Bearer ${await saAccessToken()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fields: Object.fromEntries(keys.map((k) => [k, { integerValue: String(clean[k]) }])) }), signal: AbortSignal.timeout(7000),
+        });
+        if (res.ok) return;
+        throw new Error('status ' + res.status);
+      } catch (e) { log(`inventory save for ${uid} failed (try ${attempt}): ${e.message}`); await new Promise((r) => setTimeout(r, 1500 * attempt)); }
+    }
+  };
+  invChains.set(uid, (invChains.get(uid) || Promise.resolve()).then(job));
+}
+const persistConn = (c) => { if (c && c.uid && c.invLoaded && c.tank) saveInventoryFor(c.uid, c.tank.inventory); };
+
 function jwtPayload(tok) {
   try { return JSON.parse(Buffer.from(String(tok).split('.')[1], 'base64url').toString('utf8')); } catch (e) { return null; }
 }
@@ -161,7 +221,8 @@ const conns = new Set();          // every open websocket
 const players = new Set();        // the ones that finished joining
 let tick = 0, lbCache = [];
 const CHEST_INTERVAL = 5 * 60 * 1000;
-const CHEST_HP = 75000; // 5x the 15,000 HP yellow omega cube
+const CHEST_HP = L.CHEST_HP;          // 5x the 15,000 HP yellow omega cube = 75,000
+const CHEST_HALF = L.CHEST_SIZE / 2;  // the chest is a square crate 2x as wide as the omega cube
 let chest = null, chestSeq = 0, nextChestAt = Date.now() + CHEST_INTERVAL;
 
 const cleanName = (s) => String(s || '').replace(/[^\w .\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
@@ -207,17 +268,28 @@ async function hello(c, m) {
   tank.staffTanks = !!perms.storm;
   tank.bypassCap = perms.uncapped ? 9999 : 100;
   // Shards and unlocked caps live with the player (browser / account), the same wallet in Bot Server and here. The client sends it when joining.
-  tank.inventory = cleanInventory(m.inventory);
+  tank.inventory = cleanInventory(null);          // NEVER taken from the client
+  let invLoaded = false;
+  if (id.uid && invPersistent) {
+    try { if (!safeUid(id.uid)) throw new Error('odd uid'); tank.inventory = await loadInventory(id.uid); invLoaded = true; }
+    catch (e) {
+      log('inventory load failed:', e.message);
+      c.send(JSON.stringify({ t: 'err', code: 'inv', msg: 'Could not load your inventory. Try again in a moment.' }));
+      return c.close(1000, 'inv');
+    }
+  }
+  if (!c.open) return;
   if (m.wallet && typeof m.wallet === 'object') {
     tank.shards = Math.max(0, Math.min(1e7, Math.floor(Number(m.wallet.s)) || 0));
     for (const k of L.UPGRADES) tank.caps[k] = Math.max(L.MAX_UPG, Math.min(L.ABS_MAX_UPG, Math.floor(Number(m.wallet.c && m.wallet.c[k])) || L.MAX_UPG));
   }
   L.spawnHuman(tank);
-  c.tank = tank; c.uid = id.uid; c.role = id.role; c.perms = perms; c.label = label;
+  c.tank = tank; c.invLoaded = invLoaded; c.uid = id.uid; c.role = id.role; c.perms = perms; c.label = label;
   c.known = { tanks: new Set(), bullets: new Set(), shapes: new Map() };
   c.view = VIEW;                                   // how far this player can see; they report their render distance with a 'view' message
   c.inT = Date.now(); c.evq = []; c.wasDead = false; c.diedAt = 0; c.adminT = 0; c.adminN = 0; c.respawnAt = 0; c.tainted = false;
   players.add(c);
+  sendInventory(c);                                // the server's inventory is the only one the client ever sees
   log(`+ ${label}${id.uid ? ' (account' + (id.role ? ', ' + id.role : '') + ')' : ' (guest)'}  players: ${players.size}`);
   c.send(JSON.stringify({
     t: 'welcome', id: tank.id, label, verified: tank.verified, role: id.role, perms, walls: WALLS, arena: L.CFG.ARENA,
@@ -225,7 +297,6 @@ async function hello(c, m) {
   }));
 }
 
-function cleanInventory(v) { const o = { chest: 0, super: 0, ultraspiker: 0, tripleRailgun: 0 }; for (const k of Object.keys(o)) o[k] = Math.max(0, Math.min(99999, Math.floor(Number(v && v[k]) || 0))); return o; }
 function sendInventory(c) { c.evq.push({ t: 'inventory', inventory: cleanInventory(c.tank && c.tank.inventory) }); }
 const num = (v, lo, hi, d = 0) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 const targetOf = (v) => (v === 'self' || v === 'bots' ? v : /^\d{1,9}$/.test(String(v)) ? String(v) : 'self');
@@ -255,7 +326,17 @@ function onMessage(c, text) {
     case 'upmax': if (!t.dead && L.UPGRADES.includes(m.k)) t.maxUpgrade(m.k); break;       // MAX button: all points into one stat
     case 'cap': if (L.UPGRADES.includes(m.k)) t.buyCap(m.k); break;                // spend shards to raise a stat's cap
     case 'evo': if (!t.dead && typeof m.c === 'string' && t.evolveOptions().includes(m.c) && t.evolve(m.c)) sendInventory(c); break;
-    case 'openChest': if (!t.dead && t.inventory && t.inventory.chest > 0) { t.inventory.chest--; const item = ['super', 'ultraspiker', 'tripleRailgun'][Math.floor(Math.random() * 3)]; t.inventory[item]++; sendInventory(c); c.evq.push({ t: 'popup', msg: `You opened a CHEST and found ${item === 'tripleRailgun' ? 'Triple Railgun' : item}!` }); } break;
+    case 'openChest':
+      if (!t.dead && t.inventory && t.inventory.chest > 0) {
+        t.inventory = cleanInventory(t.inventory);
+        const item = rollChest();                                   // the SERVER rolls the prize, never the client
+        t.inventory.chest--; t.inventory[item]++;
+        sendInventory(c);
+        persistConn(c);
+        c.evq.push({ t: 'popup', msg: `You opened a CHEST and found ${ITEMS[item].name}!` });
+        log(`${c.label} opened a chest: ${item}`);
+      }
+      break;
     case 'reset': if (!t.dead) t.resetBuild(); break;
     case 'respawn': if (t.dead && Date.now() - c.diedAt > 700) { L.spawnHuman(t); c.wasDead = false; } break;
     case 'admin': adminOp(c, m); break;
@@ -302,9 +383,18 @@ function drop(c) {
 // Chests are server-owned. Their position, health, and reward are never chosen by a client.
 function spawnChest(force = false) {
   if (chest || (!force && Date.now() < nextChestAt)) return false;
-  const a = Math.random() * Math.PI * 2, r = Math.random() * (L.CFG.ARENA - 35);
-  chest = { id: ++chestSeq, x: Math.cos(a) * r, z: Math.sin(a) * r, hp: CHEST_HP, maxHp: CHEST_HP };
-  log(`chest ${chest.id} spawned${force ? ' (admin)' : ''}`);
+  // anywhere on the map that is clear of walls (the crate is big, so keep a whole crate-and-a-bit of room around it)
+  const room = L.CHEST_SIZE * .8, lim = L.CFG.ARENA - room - 10;
+  let p = null;
+  for (let i = 0; i < 80 && !p; i++) {            // L.freePos only looks at one wall cell, so double-check against every wall
+    const q = L.freePos(0, 0, lim, lim, room);
+    if (!L.walls.some((w) => { const dx = q.x - w.x, dz = q.z - w.z, lu = dx * w.c + dz * w.s, lv = -dx * w.s + dz * w.c;
+      return Math.hypot(lu - Math.max(-w.hw, Math.min(w.hw, lu)), lv - Math.max(-w.hd, Math.min(w.hd, lv))) < room; })) p = q;
+  }
+  if (!p) p = { x: 0, z: 0 };
+  chest = { id: ++chestSeq, x: p.x, z: p.z, hp: CHEST_HP, maxHp: CHEST_HP };
+  log(`chest ${chest.id} spawned at ${Math.round(p.x)}, ${Math.round(p.z)}${force ? ' (admin)' : ''}`);
+  for (const c of players) c.evq.push({ t: 'popup', msg: 'A CHEST appeared on the map! Check your minimap.' });
   return true;
 }
 function damageChest() {
@@ -316,15 +406,16 @@ function damageChest() {
     if (!b || b.dead || !b.owner || b.owner.dead) continue;
     const shooter = [...players].find((p) => p.tank === b.owner);
     if (!shooter) continue; // only real FFA players can claim chests
-    const dx = b.x - chest.x, dz = b.z - chest.z;
-    if (dx * dx + dz * dz > (3.8 + (b.r || 0)) ** 2) continue;
+    // the crate is a square: distance from the bullet to the nearest point of the box
+    const ex = Math.max(Math.abs(b.x - chest.x) - CHEST_HALF, 0), ez = Math.max(Math.abs(b.z - chest.z) - CHEST_HALF, 0);
+    if (ex * ex + ez * ez > (b.r || 0) ** 2) continue;
     const damage = Math.max(1, Number(b.bh) * Number(b.dpb));
     chest.hp = Math.max(0, chest.hp - (Number.isFinite(damage) ? damage : 1));
     L.bullets.splice(i, 1);
     if (chest.hp <= 0) {
       const owner = b.owner;
       const winner = shooter;
-      if (winner) { owner.inventory = cleanInventory(owner.inventory); owner.inventory.chest++; sendInventory(winner); winner.evq.push({ t: 'chestReward', item: 'chest', id: chest.id }); }
+      if (winner) { owner.inventory = cleanInventory(owner.inventory); owner.inventory.chest++; sendInventory(winner); persistConn(winner); winner.evq.push({ t: 'chestReward', item: 'chest', id: chest.id }); }
       log(`chest ${chest.id} claimed by ${owner.label}: CHEST`);
       chest = null; nextChestAt = Date.now() + CHEST_INTERVAL;
     }
@@ -385,7 +476,7 @@ function snapshot(c) {
     },
     tk, bl,
   };
-  if (chest && (chest.x - px) ** 2 + (chest.z - pz) ** 2 <= R2) msg.ch = [chest.id, r2(chest.x), r2(chest.z), Math.ceil(chest.hp), chest.maxHp];
+  if (chest) msg.ch = [chest.id, r2(chest.x), r2(chest.z), Math.ceil(chest.hp), chest.maxHp];
   if (tn.length) msg.tn = tn;
   if (bn.length) msg.bn = bn;
   if (sh.length) msg.sh = sh;

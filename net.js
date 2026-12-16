@@ -67,7 +67,7 @@ export function isOnline() { return state.online; }
 export function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
 // Resolves when the server has accepted you AND the first snapshot has arrived (you are in the world).
-export function connect(url, { name, token, wallet, inventory }) {
+export function connect(url, { name, token, wallet }) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const w = new WebSocket(url);
@@ -80,7 +80,7 @@ export function connect(url, { name, token, wallet, inventory }) {
       reject(new Error(msg));
     };
     const timer = setTimeout(() => fail('Connection timed out. Is the game server running?'), 60000);   // free hosts can take ~50 s to wake up
-    w.onopen = () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, fp: fingerprint(), name, token: token || undefined, wallet, inventory }));
+    w.onopen = () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, fp: fingerprint(), name, token: token || undefined, wallet }));
     w.onerror = () => fail("Couldn't reach the game server.");
     w.onclose = (ev) => {
       if (!settled) return fail("Couldn't reach the game server.");
