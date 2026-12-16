@@ -32,7 +32,7 @@ export const TANK_CONFIG = {
   guardian: { reload: 0.978, dmg: 1.262, bspeed: 1, bsize: 0.878, pen: 1.245, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.55, bl: 1.6 },   // Guardian, level 42
   triDouble: { reload: 0.993, dmg: 1.222, bspeed: 1, bsize: 0.868, pen: 1.26, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.024, body: 1, bw: 0.55, bl: 1.6 },   // TriDouble, level 42
   triple: { reload: 0.978, dmg: 1.262, bspeed: 1, bsize: 0.878, pen: 1.245, life: 2, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.55, bl: 1.6 },   // Triple, level 42
-  fourDouble: { reload: 0.8, dmg: 1.06, bspeed: 1, bsize: 0.857, pen: 0.9, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.032, body: 1, bw: 0.55, bl: 1.6 },   // FourDouble, level 60
+  fourDouble: { reload: 1.9, dmg: 1.06, bspeed: 1, bsize: 0.857, pen: 0.8, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.032, body: 1, bw: 0.55, bl: 1.6 },   // FourDouble, level 60
   orbitronJr: { reload: 0.978, dmg: 1.402, bspeed: 1, bsize: 0.878, pen: 1.362, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.55, bl: 1.6 },   // Orbitron Jr, level 60
   rocket: { reload: 0.85, dmg: 3.011, bspeed: 1.15, bsize: 1.35, pen: 2.108, life: 2.1, spread: 0.03, pellets: 1, recoil: 2, hp: 1, speed: 1, size: 1, body: 1, bw: 0.8, bl: 1.6 },   // Rocket, level 60
   scatter: { reload: 1.036, dmg: 1.24, bspeed: 1, bsize: 0.835, pen: 1.426, life: 2.1, spread: 0.03, pellets: 1, recoil: 0.25, hp: 1, speed: 1, size: 1.048, body: 1, bw: 0.55, bl: 1.6 },   // Scatter, level 60
