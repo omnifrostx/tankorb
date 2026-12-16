@@ -37,7 +37,7 @@ export const QUEST_TANKS_OBTAINABLE = false;
 // cannons side by side on a curve, all pointing forward: muzzles sit further back towards the edges
 const crescent = (n) => Array.from({ length: n }, (_, i) => {
   const a = (i / (n - 1) * 2 - 1) * 75 * Math.PI / 180;
-  return [1.85 * Math.sin(a), 0, 0, 1, 1.65 * Math.cos(a) - .95];       // .95 = .35 + barrel length (bl)
+  return [1.85 * Math.sin(a), 0, 0, 1, 3.3 * Math.cos(a) - 1.9];        // 1.9 = .35 centring + .35 + barrel length (bl)
 });
 
 export function buildTree(mk, H) {
