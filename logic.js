@@ -1238,7 +1238,7 @@ function fireOneBeam(t, c, o) {
     const o = h.o;
     if (o.dead || t.shieldUntil > G.t || o.shieldUntil > G.t) continue;
     // melee tanks shrug the beam off; everyone else resists in proportion to their Bullet Health vs our Beam Power
-    const pen = o.melee ? c.meleeResist : Math.min(1.2, Math.max(.5, Math.pow(t.beamPower / Math.max(1, o.bh), .6)));
+    const pen = o.melee ? c.meleeResist : Math.min(1.2, Math.max(.5, Math.pow((t.beamPower * (c.beamPen || 1)) / Math.max(1, o.bh), .6)));
     // on top of the flat damage, every beam also takes a share of the target's MAX health (beamPct), so a railgun stays dangerous against the huge late-tree tanks
     const pct = (c.beamPct || 0) * kk * (1 + .03 * statEff(t.upg.bhealth)) * o.maxHp * (o.melee ? c.meleeResist : 1);
     hurtTank(o, dmg * pen * k, t, pct * k);
