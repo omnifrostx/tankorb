@@ -140,6 +140,7 @@ try {
 } catch (e) { console.error('Bad service account:', e.message); }
 const invPersistent = !!(SA && SA.client_email && SA.private_key && firebaseReady);
 let saToken = { v: '', exp: 0 };
+if (!invPersistent) console.warn('WARNING: inventories are NOT being saved. Set FIREBASE_SERVICE_ACCOUNT (the service-account JSON) and restart.');
 async function saAccessToken() {
   if (saToken.v && saToken.exp > Date.now() + 60000) return saToken.v;
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -181,6 +182,22 @@ function saveInventoryFor(uid, inv) {          // writes are queued per player s
     }
   };
   invChains.set(uid, (invChains.get(uid) || Promise.resolve()).then(job));
+}
+// the signed-in player's own inventory, so the Bag can show it on the main menu (read only)
+async function serveInventory(req, res) {
+  const head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization' };
+  const reply = (code, body) => { res.writeHead(code, head); res.end(body ? JSON.stringify(body) : undefined); };
+  if (req.method === 'OPTIONS') return reply(204);
+  if (!invPersistent) return reply(503, { error: 'saving-off' });
+  let uid;
+  try {
+    uid = (await verifyLogin(String(req.headers.authorization || '').replace(/^Bearer /, ''))).uid;
+    if (!safeUid(uid)) throw new Error('odd uid');
+  } catch (e) { return reply(401, { error: 'login' }); }
+  try {
+    await invChains.get(uid);                       // let a save that is still running finish first
+    reply(200, { inventory: await loadInventory(uid) });
+  } catch (e) { log('inventory fetch failed:', e.message); reply(502, { error: 'read' }); }
 }
 const persistConn = (c) => { if (c && c.uid && c.invLoaded && c.tank) saveInventoryFor(c.uid, c.tank.inventory); };
 
@@ -290,6 +307,7 @@ async function hello(c, m) {
   c.inT = Date.now(); c.evq = []; c.wasDead = false; c.diedAt = 0; c.adminT = 0; c.adminN = 0; c.respawnAt = 0; c.tainted = false;
   players.add(c);
   sendInventory(c);                                // the server's inventory is the only one the client ever sees
+  if (id.uid && !invPersistent) c.evq.push({ t: 'popup', msg: 'Inventory saving is off on this server. New items will be lost when you leave.' });
   log(`+ ${label}${id.uid ? ' (account' + (id.role ? ', ' + id.role : '') + ')' : ' (guest)'}  players: ${players.size}`);
   c.send(JSON.stringify({
     t: 'welcome', id: tank.id, label, verified: tank.verified, role: id.role, perms, walls: WALLS, arena: L.CFG.ARENA,
@@ -543,9 +561,10 @@ const HIDDEN = new Set(['server.js']);
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/inventory') return void serveInventory(req, res);
   if (url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-    return void res.end(JSON.stringify({ ok: true, players: players.size, tanks: L.tanks.length, tick }));
+    return void res.end(JSON.stringify({ ok: true, players: players.size, tanks: L.tanks.length, tick, inventorySaving: invPersistent }));
   }
   let rel = decodeURIComponent(url.pathname);
   const host = String(req.headers.host || '').split(':')[0].toLowerCase();

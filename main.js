@@ -64,6 +64,7 @@ function updateInventoryUI() { if (bag) bag.refresh(); }
 // the Open button in the Bag: online the server rolls the prize; offline we roll it here
 function openChestFromBag() {
   if (Net.state.online) { if (serverInventory && serverInventory.chest > 0) Net.openChest(); return; }
+  if (Acc.state.user) return;                     // account chests are opened by the server, in FFA Online
   if (inventory.chest <= 0) return;
   const item = rollChest();
   inventory.chest--; inventory[item]++; player.inventory = inventory; saveInventory();
@@ -77,8 +78,31 @@ function loadInventory(owner) {
     catch (e) { inventory = cleanInventory(null); }
     if (owner !== 'guest' && Object.values(inventory).some((n) => n > 0)) saveInventory();
   }
-  player.inventory = Net.state.online && serverInventory ? serverInventory : inventory;
+  player.inventory = currentInventory();
   if (bag) bag.sync();
+}
+// signed in: always the server's copy. Guests have none on the server, so they keep the browser one.
+function currentInventory() {
+  if (Acc.state.user) return serverInventory || cleanInventory(null);
+  return Net.state.online && serverInventory ? serverInventory : inventory;
+}
+let fetchSeq = 0;
+async function fetchServerInventory(tries = 0) {
+  if (!Acc.state.user || Net.state.online) return;
+  const seq = ++fetchSeq, uid = Acc.state.user.uid;
+  const stale = () => seq !== fetchSeq || Net.state.online || !Acc.state.user || Acc.state.user.uid !== uid;
+  try {
+    const token = await Acc.getIdToken();
+    const res = await fetch(serverUrl().replace(/^ws/, 'http').replace(/\/?$/, '/') + 'inventory', { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) throw new Error('status ' + res.status);
+    const data = await res.json();
+    if (stale()) return;
+    serverInventory = cleanInventory(data.inventory); player.inventory = serverInventory;
+    if (bag) bag.sync();
+  } catch (e) {
+    console.warn('Could not get your inventory:', e.message);
+    if (tries < 5 && !stale()) setTimeout(() => { if (!stale()) fetchServerInventory(tries + 1); }, 10000);   // the server may still be waking up
+  }
 }
 // Online, the inventory belongs to the server: it is shown from what the server sends and is never saved or sent back.
 // (The offline `inventory` above is only for Bot Server and is stored in this browser.)
@@ -96,10 +120,11 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // The Bag (inventory screen). Layout and styling live in bag.js.
 bag = createBag({
-  getInventory: () => (Net.state.online && serverInventory ? serverInventory : inventory),
+  getInventory: currentInventory,
   getName: () => { try { return Menu.playerName() || (Acc.state.profile && Acc.state.profile.username) || 'Guest'; } catch (e) { return 'Guest'; } },
   drawIcon: (cv, key, item) => drawItemIcon(cv, key, item),
   onOpenChest: openChestFromBag,
+  canOpen: () => Net.state.online || !Acc.state.user,
 });
 
 // Chest HUD: a gold health bar under the Bag button while a chest is on the map (the server tells every player where it is)
@@ -1181,7 +1206,7 @@ function setEvoOpen(open, quiet = false) {
 function pickEvolution(c) {
   if (phase !== 'playing' || player.dead || !player.evolveOptions().includes(c)) return;
   if (Net.state.online) Net.evolve(c);            // the server does it; its answer arrives with the next snapshot
-  else { player.evolve(c); inventory = cleanInventory(player.inventory); saveInventory(); cache.delete('evoKey'); }
+  else { player.evolve(c); if (!Acc.state.user) { inventory = cleanInventory(player.inventory); saveInventory(); } cache.delete('evoKey'); }
 }
 // spend an upgrade point (online it is applied right away here too; the server's next snapshot corrects it if it disagrees)
 function doUpgrade(k) {
@@ -1244,7 +1269,8 @@ async function startOnline(name) {
 // back to the offline world (used when leaving a server or when the connection drops)
 function leaveOnline() {
   Net.leave();
-  serverInventory = null; player.inventory = inventory; if (bag) bag.sync();
+  player.inventory = currentInventory(); if (bag) bag.sync();
+  fetchServerInventory();
   L.initWorld();
   buildWalls();
   awaitSpawn = false;
@@ -1411,7 +1437,7 @@ let lastStorm = false;
 Acc.onChange(() => {
   syncWalletOwner();
   const owner = Acc.state.user ? Acc.state.user.uid : 'guest';
-  if (Acc.state.ready && owner !== inventoryOwner) loadInventory(owner);
+  if (Acc.state.ready && owner !== inventoryOwner) { serverInventory = null; fetchSeq++; loadInventory(owner); fetchServerInventory(); }
   const panel = hasPanelAccess(), storm = Acc.can('storm');
   const god = Acc.can('god');                                 // god mode is owner-only
   if (!Net.state.online) {                                    // offline these flags are ours; online the server decides them

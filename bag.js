@@ -102,7 +102,7 @@ const TABS = [
 ];
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 
-export function createBag({ getInventory, getName, drawIcon, onOpenChest }) {
+export function createBag({ getInventory, getName, drawIcon, onOpenChest, canOpen }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
 
   // ---- the button that opens it ----
@@ -213,7 +213,9 @@ export function createBag({ getInventory, getName, drawIcon, onOpenChest }) {
     d.append(top, rr, tr);
     if (it.kind === 'chest') {
       const ob = document.createElement('button'); ob.type = 'button'; ob.className = 'bag-open'; ob.textContent = 'Open';
-      ob.disabled = count < 1;
+      const allowed = !canOpen || canOpen();
+      if (!allowed) ob.textContent = 'Join FFA to open';
+      ob.disabled = count < 1 || !allowed;
       ob.addEventListener('click', () => { if (onOpenChest) onOpenChest(); });
       d.appendChild(ob);
     }
