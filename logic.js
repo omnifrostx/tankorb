@@ -1227,7 +1227,7 @@ function fireOneBeam(t, c, o) {
       const b = h.b;
       if (b.dead) continue;
       const w = W;
-      W -= b.bh * RAIL.BULLET_DRAIN * (b.spike ? RAIL.SPIKE_DRAIN : Math.pow(RAIL.WALL_DECAY, crossed++)); b.bh -= w;      // spikes are very tough, so they stop beams           // a bullet takes BULLET_DRAIN of its health off the beam, and each extra bullet in a crowd takes less (WALL_DECAY)
+      W -= b.bh * RAIL.BULLET_DRAIN * (b.spike ? RAIL.SPIKE_DRAIN / (c.beamPen || 1) : Math.pow(RAIL.WALL_DECAY, crossed++)); b.bh -= w;      // spikes are very tough, so they stop beams           // a bullet takes BULLET_DRAIN of its health off the beam, and each extra bullet in a crowd takes less (WALL_DECAY)
       if (b.bh <= 0) b.dead = true;
       if (nearPlayer(b.x, b.z)) emit({ t: 'clash', x: b.x, z: b.z });
       if (W <= 0) endLen = Math.max(0, h.a);                           // the beam ends at the bullet that stopped it
