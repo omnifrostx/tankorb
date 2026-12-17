@@ -128,7 +128,7 @@ export function buildTree(mk, H) {
     // ------------------------------------------------------------------ Railgun
     ['railgun', 'Railgun', 110, ['basic'], 'rl', [[0, 0]], {}],
     ['doubleRailgun', 'Double Railgun', 130, ['railgun'], 'rl', [[-.5, 0, .75], [.5, 0, .75]], {}],  // laid out like the Double tank; one beam per barrel: [offset, angle, beam half-width] (the beams overlap, so there are no gaps)
-    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[-.75, 0, .8], [0, 0, .9, 1.5], [.75, 0, .8]], {}],  // three barrels packed tight, thick middle one (4th number = thickness); the beams overlap into one wide beam
+    ['tripleRailgun', 'Triple Railgun', 200, ['doubleRailgun'], 'rl', [[-.75, 0, .8], [0, 0, .9, 1.5], [.75, 0, .8]], {mythic: true}],  // three barrels packed tight, thick middle one (4th number = thickness); the beams overlap into one wide beam
 
     // ------------------------------------------------------------------ Freezer
     ['freezer', 'Freezer', 15, ['basic'], 'fr', [[0, 0]], {}],
