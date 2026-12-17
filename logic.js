@@ -163,7 +163,7 @@ export const BOT_NAMES = ['Axiom', 'Blitz', 'Cobalt', 'Dune', 'Echo', 'Flux', 'G
 // Tanks that only players can evolve into. Normal bots skip them; an admin can still spawn a bot as one.
 const BOT_BANNED = new Set(['super', 'hyper', 'ultraspiker']);
 export const CLASS_KEYS = Object.keys(CLASSES);   // the network protocol sends classes as indexes into this list
-export const PLAYER_STYLE = { body: [200, .50, .95], cap: [0, .80, .90] };
+export const PLAYER_STYLE = { body: [2, .86, .95], cap: [212, .68, .80] };
 export const BOT_STYLES = [
   { body: [20, .55, .95], cap: [210, .80, .85] }, { body: [120, .50, .85], cap: [300, .60, .80] },
   { body: [280, .45, .95], cap: [50, .85, .95] }, { body: [350, .50, .95], cap: [180, .70, .80] },
@@ -1437,7 +1437,7 @@ export function update(dt, inp) {
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
     if (!b.dead) bullets[w++] = b;
-    else if (nearPlayer(b.x, b.z)) emit({ t: 'bulletPop', x: b.x, y: b.y, z: b.z, size: b.size * (b.vs || 1), hex: b.hex, spike: !!b.spike });
+    else if (nearPlayer(b.x, b.z)) emit({ t: 'bulletPop', src: b.owner ? b.owner.id : 0, x: b.x, y: b.y, z: b.z, size: b.size * (b.vs || 1), hex: b.hex, spike: !!b.spike });
   }
   bullets.length = w;
 
