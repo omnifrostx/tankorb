@@ -813,16 +813,15 @@ function buildBarrels(v, t) {
       v.orbs.push(orb); v.lasers.push(laser);
     }
   }
-  if (c.crescent) {                              // Super: the normal round body, plus three armour plates around its sides and back
-    for (const mid of [180, 270, 360]) {
-      const plate = geo(`superPlate${mid}`, () => {
-        const a0 = (mid - 36) * Math.PI / 180, a1 = (mid + 36) * Math.PI / 180, sh = new THREE.Shape();
+  for (const deg of c.armor || []) {             // armour plates: degrees from the front (90 = one side, 180 = back)
+      const mid = 90 - deg;
+      const plate = geo(`armor${deg}`, () => {
+        const a0 = (mid - 22) * Math.PI / 180, a1 = (mid + 22) * Math.PI / 180, sh = new THREE.Shape();
         sh.absarc(0, 0, 1.55, a0, a1, false);
         sh.absarc(0, 0, 1.15, a1, a0, true);
         return new THREE.ExtrudeGeometry(sh, { depth: .42, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, .05, 0);
       });
       v.pivot.add(new THREE.Mesh(plate, mat(hexNum(team.edge))));
-    }
   }
   // Melee tanks (no barrels): dome body, plus a hex plate and curved blades that spin around it.
   const melee = c.barrels.length === 0;
@@ -1629,7 +1628,7 @@ function drawMythicIcon(cv, c, bare) {
       ctx.fillStyle = BLUE.bore; ctx.fillRect(x - w * .36, y, w * .72, .12 * S);
     }
     ctx.lineWidth = .4 * S; ctx.strokeStyle = BLUE.edge;
-    for (const mid of [0, 90, 180]) { ctx.beginPath(); ctx.arc(cx, cy, 1.35 * S, (mid - 36) * Math.PI / 180, (mid + 36) * Math.PI / 180); ctx.stroke(); }
+    for (const deg of c.armor || []) { ctx.beginPath(); ctx.arc(cx, cy, 1.35 * S, (deg - 112) * Math.PI / 180, (deg - 68) * Math.PI / 180); ctx.stroke(); }
     circ(cx, cy, 1.175 * S, BLUE.edge); circ(cx, cy, 1.02 * S, BLUE.base);
     const shine = ctx.createRadialGradient(cx - .3 * S, cy - .35 * S, .08 * S, cx, cy, .9 * S);
     shine.addColorStop(0, '#a8d4ff'); shine.addColorStop(.45, BLUE.dome); shine.addColorStop(1, '#0e2f6e');
@@ -1718,6 +1717,8 @@ function drawTankIcon(cv, key, bare) {
     box(w * .8, y0 - .03 * S, .1 * S, col.bore);
     ctx.restore();
   }
+  ctx.lineWidth = .4 * S; ctx.strokeStyle = BLUE.edge;
+  for (const deg of c.armor || []) { ctx.beginPath(); ctx.arc(cx, cy, 1.35 * S, (deg - 112) * Math.PI / 180, (deg - 68) * Math.PI / 180); ctx.stroke(); }
   disc(cx, cy, 1.175 * S, '#23528f');
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; disc(cx + Math.cos(a) * .98 * S, cy + Math.sin(a) * .98 * S, .27 * S, '#2d66b8'); }
   disc(cx, cy, 1.02 * S, '#3f78c9');
