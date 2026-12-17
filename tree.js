@@ -40,6 +40,11 @@ const crescent = (n) => Array.from({ length: n }, (_, i) => {
   return [1.6 * Math.sin(a), 0, 0, 1, 1.75 * Math.cos(a) - 1.15];        // muzzles sit on a circle; 1.15 = .35 + barrel length (bl)
 });
 
+// ---- YOUR DESIGNS from the Tank Orb Editor: paste each copied line between the braces. One line per tank. ----
+export const DESIGNS = {
+  // paste here
+};
+
 export function buildTree(mk, H) {
   const { fan, ring, row } = H;
   const groups = (k, per, gap) => ring(k).flatMap(([, a]) => Array.from({ length: per }, (_, i) => [(i - (per - 1) / 2) * gap, a]));
@@ -97,7 +102,7 @@ export function buildTree(mk, H) {
     ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { alt: true }],   // fires ONE big ball at a time, cycling through its 24 cannons
 
     // ------------------------------------------------------------------ Spammer: Super (a crescent of cannons firing straight ahead, so each volley is a curved row)
-    ['super', 'Super', 200, ['grapeshot'], 'sp', crescent(10), { mythic: true, crescent: true }],
+    ['super', 'Super', 200, ['grapeshot'], 'sp', crescent(10), { mythic: true, crescent: true, armor: [90, 135, 180, 225, 270] }],
 
     // ------------------------------------------------------------------ Spiker (shoots slow triangle spikes that stay on the field)
     ['spiker', 'Spiker', 30, ['basic'], 'sk', [[0, 0]], {}],

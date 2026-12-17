@@ -96,7 +96,7 @@ export const xpNeed = (L) => Math.round(30 + 1.3125 * L * L);
 //       bullet health (octo beats penta). Shotguns have the highest of all. Damage does NOT depend on pen.
 // spread = random wobble for single-bullet guns; for pellet guns it is the half-angle of an even fan.
 // ---------------------------------------------------------------------------
-import { buildTree } from './tree.js';
+import { buildTree, DESIGNS } from './tree.js';
 import { TANK_CONFIG } from './tanks-config.js';
 
 function mk(name, barrels, lvl, nxt, desc, o = {}) {
@@ -127,6 +127,7 @@ export const CLASSES = {
 CLASSES.basic.nxt.push('STORM');            // staff only (hidden from everyone else)
 // tanks-config.js holds the final numbers of every tank (edit them there); they replace whatever tree.js worked out for that tank
 for (const [k, o] of Object.entries(TANK_CONFIG)) if (CLASSES[k]) Object.assign(CLASSES[k], o);
+for (const [k, o] of Object.entries(DESIGNS)) if (CLASSES[k]) Object.assign(CLASSES[k], o);   // editor designs (tree.js) win
 // The whole tree lives in tree.js. Energy-bar railgun notes: every shot costs part of the bar (1/2 with no upgrades, down to 1/3 at max
 // Charge Speed) and fires a hitscan beam that pierces everything in a line. Beam range comes from Bullet Speed, Beam Power sets how well
 // the beam punches through tanks with lots of Bullet Health (and how fast the bar refills). Glass cannon: very low health, and its beam
