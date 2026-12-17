@@ -42,7 +42,7 @@ const crescent = (n) => Array.from({ length: n }, (_, i) => {
 
 // ---- YOUR DESIGNS from the Tank Orb Editor: paste each copied line between the braces. One line per tank. ----
 export const DESIGNS = {
-  // paste here
+    super: { barrels: [[-1.311,0,0,1,-0.146],[-1.087,0,0,1,0.134],[-0.813,0,0,1,0.357],[-0.503,0,0,1,0.511],[-0.17,0,0,1,0.59],[0.17,0,0,1,0.59],[0.503,0,0,1,0.511],[0.813,0,0,1,0.357],[1.087,0,0,1,0.134],[1.311,0,0,1,-0.146]], bw: 0.32, bl: 0.8, size: 1.25, armor: [135,180,225,0,90,45,270,315] },   // Super
 };
 
 export function buildTree(mk, H) {
