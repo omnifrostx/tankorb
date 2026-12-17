@@ -768,11 +768,10 @@ function buildBarrels(v, t) {
       m.position.set(off, 0, z + (bd[4] || 0));
       arm.add(m);
     };
-    tube('tube', r, ln, .35 + ln / 2, col.tube);
-    tube('band', r * 1.14, .16, .35 + ln * .35, col.band);
-    tube('lip', r * 1.24, .26, end - .13, col.tube);
-    tube('rim', r * 1.06, .04, end + .01, col.rim);
-    tube('bore', r * .7, .02, end + .04, col.bore);
+    tube('tube', r * 1.12, ln, .35 + ln / 2, col.tube);
+    if (c.rail || t.cls === 'mammoth') tube('band', r * 1.22, .16, .35 + ln * .55, col.band);   // only the special ones are striped
+    tube('rim', r * 1.12, .05, end + .02, col.rim);
+    tube('bore', r * .72, .02, end + .05, col.bore);
     v.pivot.add(arm);
   }
   if (mega) {                                     // thick blue ring of stubby cannons, pale top ring, jagged red centre
@@ -814,20 +813,20 @@ function buildBarrels(v, t) {
       v.orbs.push(orb); v.lasers.push(laser);
     }
   }
-  if (c.crescent) {                              // Super: blue crescent deck under the cannons, glossy red dome on top
-    const deck = geo('superDeck', () => {
-      const s = new THREE.Shape();
-      c.barrels.forEach((b, i) => s[i ? 'lineTo' : 'moveTo'](b[0], (b[4] || 0) + .6));
-      s.absarc(0, 0, 1.85, 0, Math.PI, true);                    // round back
-      return new THREE.ExtrudeGeometry(s, { depth: .5, bevelEnabled: true, bevelSize: .12, bevelThickness: .1, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, .12, 0);
-    });
-    const dome = new THREE.Mesh(geo('superDome', () => new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), mat(hexNum(team.dome)));
-    dome.scale.set(1.35, .9, 1.35); dome.position.y = .1;
-    v.pivot.add(new THREE.Mesh(deck, mat(hexNum(team.base))), dome);
+  if (c.crescent) {                              // Super: the normal round body, plus three armour plates around its sides and back
+    for (const mid of [180, 270, 360]) {
+      const plate = geo(`superPlate${mid}`, () => {
+        const a0 = (mid - 36) * Math.PI / 180, a1 = (mid + 36) * Math.PI / 180, sh = new THREE.Shape();
+        sh.absarc(0, 0, 1.55, a0, a1, false);
+        sh.absarc(0, 0, 1.15, a1, a0, true);
+        return new THREE.ExtrudeGeometry(sh, { depth: .42, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, .05, 0);
+      });
+      v.pivot.add(new THREE.Mesh(plate, mat(hexNum(team.edge))));
+    }
   }
   // Melee tanks (no barrels): dome body, plus a hex plate and curved blades that spin around it.
   const melee = c.barrels.length === 0;
-  v.base.visible = !melee && !c.crescent && !mega;
+  v.base.visible = !melee && !mega;
   v.dome.visible = melee;
   v.spinSpeed = 2.4;
   if (melee) {
@@ -1622,16 +1621,19 @@ function drawMythicIcon(cv, c, bare) {
   }
   const R = 1.62 * S, n = c.barrels.length, a0 = c.barrels.map((b) => b[1] * Math.PI / 180);
   const circ = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
-  if (c.crescent) {
-    const K = S, at = (b, back) => [cx + b[0] * K, cy - ((b[4] || 0) + 1.15 - back) * K];
-    ctx.beginPath();
-    c.barrels.forEach((b, i) => ctx[i ? 'lineTo' : 'moveTo'](...at(b, .55)));
-    ctx.arc(cx, cy, 1.85 * K, 0, Math.PI);
-    ctx.fillStyle = '#2d66b8'; ctx.fill();
-    for (const b of c.barrels) { const [x, y] = at(b, .35); circ(x, y, .3 * K, '#3f78c9'); circ(x, y, .23 * K, '#7fb4f3'); circ(x, y, .14 * K, '#0d1a36'); }
-    const red = ctx.createRadialGradient(cx - .4 * K, cy - .5 * K, .1 * K, cx, cy, 1.45 * K);
-    red.addColorStop(0, '#a8d4ff'); red.addColorStop(.3, '#2f86f5'); red.addColorStop(1, '#0e2f6e');
-    ctx.fillStyle = red; ctx.beginPath(); ctx.arc(cx, cy, 1.35 * K, 0, Math.PI * 2); ctx.fill();
+  if (c.crescent) {                                                     // Super: tight cannons, armour plates, normal round body
+    for (const b of c.barrels) {
+      const x = cx + b[0] * S, y = cy - ((b[4] || 0) + 1.15) * S, w = c.bw * 1.12 * S;
+      ctx.fillStyle = BLUE.tube; ctx.fillRect(x - w / 2, y, w, ((b[4] || 0) + 1.15) * S);
+      ctx.lineWidth = Math.max(1, .04 * S); ctx.strokeStyle = BLUE.band; ctx.strokeRect(x - w / 2, y, w, ((b[4] || 0) + 1.15) * S);
+      ctx.fillStyle = BLUE.bore; ctx.fillRect(x - w * .36, y, w * .72, .12 * S);
+    }
+    ctx.lineWidth = .4 * S; ctx.strokeStyle = BLUE.edge;
+    for (const mid of [0, 90, 180]) { ctx.beginPath(); ctx.arc(cx, cy, 1.35 * S, (mid - 36) * Math.PI / 180, (mid + 36) * Math.PI / 180); ctx.stroke(); }
+    circ(cx, cy, 1.175 * S, BLUE.edge); circ(cx, cy, 1.02 * S, BLUE.base);
+    const shine = ctx.createRadialGradient(cx - .3 * S, cy - .35 * S, .08 * S, cx, cy, .9 * S);
+    shine.addColorStop(0, '#a8d4ff'); shine.addColorStop(.45, BLUE.dome); shine.addColorStop(1, '#0e2f6e');
+    circ(cx, cy, .86 * S, shine);
     return;
   }
   if (c.spikeVariant === 'mega') {                                      // Ultraspiker
@@ -1710,11 +1712,10 @@ function drawTankIcon(cv, key, bare) {
     const w = c.bw * (bd[3] || 1) * S, l = c.bl * S, y0 = -(.35 * S + l);
     const col = cannonLook(key, c, BLUE), x = off * S;
     const box = (wide, y, h, fill) => { ctx.fillStyle = fill; ctx.fillRect(x - wide / 2, y, wide, h); };
-    box(w, y0, l, col.tube);
-    box(w * 1.14, y0 + l * .58, .16 * S, col.band);
-    box(w * 1.24, y0, .26 * S, col.tube);
-    ctx.lineWidth = Math.max(1, .05 * S); ctx.strokeStyle = col.band; ctx.strokeRect(x - w * .62, y0, w * 1.24, .26 * S);
-    box(w * .8, y0 - .04 * S, .1 * S, col.bore);
+    box(w * 1.12, y0, l, col.tube);
+    if (c.rail || key === 'mammoth') box(w * 1.22, y0 + l * .45, .16 * S, col.band);
+    box(w * 1.12, y0, .12 * S, col.rim);
+    box(w * .8, y0 - .03 * S, .1 * S, col.bore);
     ctx.restore();
   }
   disc(cx, cy, 1.175 * S, '#23528f');

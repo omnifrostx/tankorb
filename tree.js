@@ -36,8 +36,8 @@ export const QUEST_TANKS_OBTAINABLE = false;
 
 // cannons side by side on a curve, all pointing forward: muzzles sit further back towards the edges
 const crescent = (n) => Array.from({ length: n }, (_, i) => {
-  const a = (i / (n - 1) * 2 - 1) * 75 * Math.PI / 180;
-  return [1.9 * Math.sin(a), 0, 0, 1, 1.9 * Math.cos(a) - 1.15];        // muzzles sit on a circle; 1.15 = .35 + barrel length (bl)
+  const a = (i / (n - 1) * 2 - 1) * 55 * Math.PI / 180;
+  return [1.6 * Math.sin(a), 0, 0, 1, 1.75 * Math.cos(a) - 1.15];        // muzzles sit on a circle; 1.15 = .35 + barrel length (bl)
 });
 
 export function buildTree(mk, H) {
@@ -97,7 +97,7 @@ export function buildTree(mk, H) {
     ['hyper', 'Hyper', 300, ['ultra'], 'sh', ring(24), { alt: true }],   // fires ONE big ball at a time, cycling through its 24 cannons
 
     // ------------------------------------------------------------------ Spammer: Super (a crescent of cannons firing straight ahead, so each volley is a curved row)
-    ['super', 'Super', 200, ['grapeshot'], 'sp', crescent(9), { mythic: true, crescent: true }],
+    ['super', 'Super', 200, ['grapeshot'], 'sp', crescent(10), { mythic: true, crescent: true }],
 
     // ------------------------------------------------------------------ Spiker (shoots slow triangle spikes that stay on the field)
     ['spiker', 'Spiker', 30, ['basic'], 'sk', [[0, 0]], {}],
