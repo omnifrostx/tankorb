@@ -119,7 +119,7 @@ export const TANK_CONFIG = {
   cyborg: { reload: 0.1, dmg: 0.875, bspeed: 1.05, bsize: 0.7, pen: 0.933, life: 2.2, spread: 0.07, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1, body: 1, bw: 0.9, bl: 1.3 },   // Cyborg, level 130
   hydrastorm: { reload: 0.22, dmg: 0.703, bspeed: 1.05, bsize: 0.641, pen: 1.012, life: 2.2, spread: 0.07, pellets: 1, recoil: 0, hp: 1, speed: 1, size: 1.056, body: 1, bw: 0.9, bl: 1.3 },   // Hydrastorm, level 130
   volt: { reload: 0.15, dmg: 0.818, bspeed: 1.05, bsize: 0.683, pen: 0.956, life: 2.2, spread: 0.1, pellets: 1, recoil: 0.2, hp: 1, speed: 1, size: 1.016, body: 1, bw: 0.9, bl: 1.3 },   // Volt, level 130
-  super: { reload: 0.85, dmg: 0.77, bspeed: 1, bsize: 0.853, pen: 0.35, life: 1.5, spread: 0, pellets: 1, recoil: 0.015, hp: 1, speed: 1, size: 1.25, body: 1, bw: 0.27, bl: 0.8 },   // Super, level 200
+  super: { reload: 1.25, dmg: 0.87, bspeed: 1, bsize: 0.853, pen: 0.35, life: 1.0, spread: 0, pellets: 1, recoil: 0.15, hp: 1, speed: 1, size: 1.25, body: 1, bw: 0.27, bl: 0.8 },   // Super, level 200
   gatler: { reload: 0.14, dmg: 0.63, bspeed: 1.1, bsize: 0.62, pen: 0.77, life: 1.8, spread: 0.06, pellets: 1, recoil: 0.1, hp: 1, speed: 1, size: 1, body: 1, bw: 0.5, bl: 1.8 },   // Gatler, level 60
   minigun: { reload: 0.12, dmg: 0.7, bspeed: 1.1, bsize: 0.62, pen: 0.843, life: 1.8, spread: 0.06, pellets: 1, recoil: 0.1, hp: 1, speed: 1, size: 1, body: 1, bw: 0.5, bl: 1.8 },   // Minigun, level 80
   chaingun: { reload: 0.07, dmg: 0.875, bspeed: 1.1, bsize: 0.62, pen: 1.027, life: 1.8, spread: 0.06, pellets: 1, recoil: 0.1, hp: 1, speed: 1, size: 1, body: 1, bw: 0.5, bl: 1.8 },   // Chaingun, level 130
