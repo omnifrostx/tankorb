@@ -416,14 +416,31 @@ for (const mesh of [spikeMesh, spikeRimMesh]) {
   scene.add(mesh);
 }
 
+const sqBody = new THREE.BoxGeometry(1.0, .34, 1.0).translate(0, .34, 0), sqRim = new THREE.BoxGeometry(1.14, .42, 1.14).translate(0, .21, 0);
+const squareMesh = new THREE.InstancedMesh(sqBody, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), CFG.MAX_BULLETS);
+const squareRimMesh = new THREE.InstancedMesh(sqRim, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), CFG.MAX_BULLETS);
+for (const mesh of [squareMesh, squareRimMesh]) { mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, new THREE.Color(0xffffff)); scene.add(mesh); }
+
 function syncBullets() {
   const r2 = (G.render + 4) * (G.render + 4), now = performance.now();
-  let n = 0, m = 0, sp = 0;
+  let n = 0, m = 0, sp = 0, sqn = 0;
   for (const b of bullets) {
     const dx = b.x - player.px, dz = b.z - player.pz;
     if (dx * dx + dz * dz > r2) continue;
     dummy.position.set(b.x, b.y, b.z);
     dummy.rotation.set(0, 0, 0);
+    if (b.fx === 4) {                                  // a square: slides out and spins like a spike, but blocky
+      const age = b.born !== undefined ? (now - b.born) / 1000 : (b.age || 0);
+      dummy.position.y = .02;
+      dummy.rotation.set(0, (b.rot || 0) + L.SPIKE.SPIN * (1 - Math.exp(-L.SPIKE.DRAG * age)) / L.SPIKE.DRAG, 0);
+      dummy.scale.setScalar(b.size);
+      dummy.updateMatrix();
+      tmpColor.set((isMine(b) ? BLUE : RED).shot);
+      squareMesh.setMatrixAt(sqn, dummy.matrix); squareMesh.setColorAt(sqn, tmpColor);
+      squareRimMesh.setMatrixAt(sqn, dummy.matrix); squareRimMesh.setColorAt(sqn, tmpColor.multiplyScalar(.6));
+      sqn++;
+      continue;
+    }
     if (b.fx === 3) {                                  // a spike
       const age = b.born !== undefined ? (now - b.born) / 1000 : (b.age || 0);          // online spikes are timed here, offline ones count their own age
       const spin = L.SPIKE.SPIN * (1 - Math.exp(-L.SPIKE.DRAG * age)) / L.SPIKE.DRAG;     // spins hard at launch and settles as the spike brakes
@@ -475,6 +492,9 @@ function syncBullets() {
   spikeMesh.instanceMatrix.needsUpdate = true;
   spikeMesh.instanceColor.needsUpdate = spikeRimMesh.instanceColor.needsUpdate = true;
   spikeRimMesh.instanceMatrix.needsUpdate = true;
+  squareMesh.count = squareRimMesh.count = sqn;
+  squareMesh.instanceMatrix.needsUpdate = squareRimMesh.instanceMatrix.needsUpdate = true;
+  squareMesh.instanceColor.needsUpdate = squareRimMesh.instanceColor.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -697,20 +717,23 @@ const cannonLook = (key, c, team) => c.rail ? DARK : key === 'mammoth' ? { ...te
 const isMine = (b) => !!b.own || b.owner === player;
 const hexNum = (h) => parseInt(h.slice(1), 16);
 
+const DEFAULT_BODY = [['outline', 1.175, .35, null], ['platform', 1.02, .55, null], ['notches', .27, .5, null, 12, .98], ['dome', .86, .85, null]];
+
 function buildTankView(t) {
   const g = new THREE.Group();
   const team = t === player ? BLUE : RED;
   const base = new THREE.Group();            // the normal gun-tank body (hidden on melee tanks, which get a dome instead)
   g.add(base);
-  addCyl(base, 1.175, .35, 32, hexNum(team.edge));    // dark underlay = outline
-  addCyl(base, 1.02, .55, 32, hexNum(team.base));     // platform
-  for (let i = 0; i < 12; i++) {             // notched rim
-    const a = (i / 12) * Math.PI * 2;
-    addCyl(base, .27, .5, 10, hexNum(team.notch), Math.cos(a) * .98, 0, Math.sin(a) * .98);
+  // the main body is a list of parts the editor can change: [type, size, height, colour or null, count, ring distance]
+  for (const [type, size, h, color, count = 12, dist = .98] of CLASSES[t.cls]?.bodyParts || DEFAULT_BODY) {
+    if (type === 'outline') addCyl(base, size, h, 32, hexNum(color || team.edge));
+    else if (type === 'platform') addCyl(base, size, h, 32, hexNum(color || team.base));
+    else if (type === 'notches') for (let i = 0; i < count; i++) { const a = (i / count) * Math.PI * 2; addCyl(base, size, h, 10, hexNum(color || team.notch), Math.cos(a) * dist, 0, Math.sin(a) * dist); }
+    else if (type === 'dome') {
+      const top = new THREE.Mesh(geo('bodyDome', () => new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), mat(hexNum(color || team.dome)));
+      top.scale.set(size, h, size); top.position.y = .25; base.add(top);
+    }
   }
-  const top = new THREE.Mesh(geo('bodyDome', () => new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), mat(hexNum(team.dome)));
-  top.scale.set(.86, .85, .86); top.position.y = .25;
-  base.add(top);
   const dome = new THREE.Group();            // melee body: a smooth dome in the tank's colour
   const domeMesh = new THREE.Mesh(geo('meleeDome', () => new THREE.SphereGeometry(1, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2)), mat(hexNum(team.dome)));
   domeMesh.scale.set(.98, .78, .98); domeMesh.position.y = .3;
@@ -784,11 +807,22 @@ function buildBarrels(v, t) {
       m.position.set(off, 0, z + (bd[4] || 0));
       arm.add(m);
     };
-    if (bd[5] === 'tri') {                        // spike shooter: one cannon of the Ultraspiker
-      const part = (w, h, d, z, hex, y = 0) => { const m = new THREE.Mesh(geo(`spk${w}|${h}|${d}`, () => new THREE.BoxGeometry(w, h, d)), mat(hexNum(hex))); m.position.set(off, y, z + (bd[4] || 0)); arm.add(m); };
-      part(ww * 1.7, .5, ln, .35 + ln / 2, team.notch);
-      part(ww * 1.7, .1, ln * .96, .35 + ln / 2, team.rim, .27);
-      part(ww * 1.2, .32, .05, end + .02, team.bore);
+    if (bd[5] === 'sq') {                         // square shooter: a chunky light-blue block with a big black square opening
+      const wide = ww * 2.1, L1 = ln * .3, L2 = Math.max(.4, ln * .7);
+      const put = (key, make, hex, z) => { const m = new THREE.Mesh(geo(key, make), mat(hexNum(hex))); m.position.set(off, 0, z + (bd[4] || 0)); arm.add(m); };
+      put(`sqNeck${ww}|${L1}`, () => new THREE.BoxGeometry(ww * .9, ww * .9, L1), team.band, .35 + L1 / 2);
+      put(`sqBlock${wide}|${L2}`, () => new THREE.BoxGeometry(wide, wide, L2), team.tube, .35 + L1 + L2 / 2);
+      put(`sqFrame${wide}`, () => new THREE.BoxGeometry(wide * 1.06, wide * 1.06, .1), team.rim, .35 + L1 + L2 + .02);
+      put(`sqHole${wide}`, () => new THREE.BoxGeometry(wide * .74, wide * .74, .06), team.bore, .35 + L1 + L2 + .08);
+      v.pivot.add(arm); continue;
+    }
+    if (bd[5] === 'tri') {                        // spike shooter: thin neck like a normal cannon, flaring into a wide square end
+      const L1 = ln * .45, L2 = ln * .35, L3 = Math.max(.18, ln * .2), wide = ww * 1.9;
+      const put = (key, make, hex, z) => { const m = new THREE.Mesh(geo(key, make), mat(hexNum(hex))); m.position.set(off, 0, z + (bd[4] || 0)); arm.add(m); };
+      put(`spkNeck${ww}|${L1}`, () => new THREE.BoxGeometry(ww * .9, ww * .9, L1), team.notch, .35 + L1 / 2);
+      put(`spkFlare${ww}|${L2}`, () => new THREE.CylinderGeometry(wide / Math.SQRT2, ww * .9 / Math.SQRT2, L2, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2), team.notch, .35 + L1 + L2 / 2);
+      put(`spkEnd${ww}|${L3}`, () => new THREE.BoxGeometry(wide, wide, L3), team.edge, .35 + L1 + L2 + L3 / 2);
+      put(`spkHole${ww}`, () => new THREE.BoxGeometry(wide * .62, wide * .62, .04), team.bore, .35 + L1 + L2 + L3 + .02);
       v.pivot.add(arm); continue;
     }
     tube('tube', r * 1.12, ln, .35 + ln / 2, col.tube);

@@ -647,7 +647,7 @@ export class Tank {
     const sf = this.sizeF, size = (.55 * sf + .25) * c.bsize, len = this.muzzleLen * sf;
     const recoil = c.recoil * (this.isPlayer ? 1 : .35);
     for (const [off, ang, , , fwd = 0, type] of fired) {
-      const spiky = type === 'tri';                 // each cannon decides: triangle shooter = spike, normal cannon = bullet
+      const sq = type === 'sq', spiky = type === 'tri' || sq;   // each cannon decides: spike shooter / square shooter = slow-stopping shapes, normal cannon = bullet
       const base = this.aim + ang * Math.PI / 180;
       const sb = Math.sin(base), cb = Math.cos(base);
       const reach0 = len + fwd * sf, mx = this.px + sb * reach0 + cb * off * sf, mz = this.pz + cb * reach0 - sb * off * sf;
@@ -657,7 +657,7 @@ export class Tank {
         const reach = SPIKE.REACH;
         // One size value per spike variant drives both its rendered size and collision radius.
         const spikeScale = spiky ? (c.spikeVariant === 'mega' ? SPIKE.MEGA_SIZE : SPIKE.SIZE) * sf : size;
-        const bsz = spiky ? spikeScale : size;
+        const bsz = spiky ? spikeScale * (sq ? 1.4 : 1) : size;       // squares are physically bigger
         let a, sp = spiky ? reach * SPIKE.DRAG : this.bspeed;
         if (c.pellets > 1) {                       // shotgun: an even fan centred on the barrel, only a hair of jitter
           a = base + (n / (c.pellets - 1) * 2 - 1) * c.spread + rand(-.015, .015);
@@ -665,13 +665,13 @@ export class Tank {
         } else a = base + rand(-c.spread, c.spread);
         const nb = {
           id: ++bulletSeq, owner: this, x: mx, y: .6 * sf, z: mz, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp,
-          bh: this.bh, dpb: this.dmgPerBh, size: bsz, r: bsz / 2, life: spiky ? Infinity : c.life,
+          bh: this.bh * (sq ? 1.5 : 1), dpb: this.dmgPerBh * (spiky && !c.spike ? SPIKE.DAMAGE_MULT : 1), size: bsz, r: bsz / 2, life: spiky ? Infinity : c.life,
           // Gamma grows the hit radius over time. It changes area only, never bullet damage.
           gamma: c.gamma, gammaMaxR: c.gamma > 0 ? 39 : bsz / 2,
           gammaGrow: c.gamma > 0 ? (c.gamma * 6 / c.bspeed) : 0,
           gammaStartR: bsz / 2, gammaElapsed: 0,
           gammaDuration: c.gamma > 0 ? Math.max(0, (54 - size / 2) / Math.max(c.gamma * 6 / c.bspeed, .0001)) : 0,
-          dead: false, hex: this.bulletHex, i: 0, home: c.home, slow: c.slow, frag: c.frag, fx: spiky ? 3 : c.fx, burn: c.burn, life0: spiky ? 0 : c.life,
+          dead: false, hex: this.bulletHex, i: 0, home: c.home, slow: c.slow, frag: c.frag, fx: sq ? 4 : spiky ? 3 : c.fx, burn: c.burn, life0: spiky ? 0 : c.life,
           spike: !!spiky, drag: SPIKE.DRAG, rot: spiky ? rand(0, Math.PI * 2) : a, age: 0, vs: c.bvis || 1,
         };
         bullets.push(nb);

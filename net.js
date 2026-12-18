@@ -274,7 +274,7 @@ export function tick(dt, inp) {
     // position (especially for the owning client, which normally extrapolates 260ms).
     // Interpolate spikes only; hold their last authoritative position until the
     // next snapshot instead of guessing their velocity.
-    const extrapolationCap = b.fx === 3 ? 0 : (b.own ? 260 : 120);
+    const extrapolationCap = b.fx === 3 || b.fx === 4 ? 0 : (b.own ? 260 : 120);
     if (b.track.sample(brt, tmp, extrapolationCap)) { b.x = tmp.x; b.z = tmp.z; }
     bullets[w++] = b;
   }
