@@ -5,7 +5,7 @@
 //   * family: the type of tank (sets its label and behaviour: see FAM). Types: sh shooter, sn sniper, sp spammer, gt gatler, me melee (no barrels),
 //             sk spiker, dr drone, sg shotgun, hv heavy, cl cluster, fr freezer, fl flame, rl railgun.
 //   * barrels: [sideways offset, angle in degrees] like in logic.js. A railgun barrel can also carry [offset, angle, beamHalfWidth, thickness].
-//   * flags: mythic:true (top-rarity tank: gets the red mythic card / icon; meant to come from chests), alt:true (barrels fire in turns), admin:true (staff only), quest:true (locked while QUEST_TANKS_OBTAINABLE is false),
+//   * flags: mythic:true (top-rarity tank: gets the red mythic card / icon; meant to come from chests), alt:true (barrels fire one by one, 1.5x the reload for the whole round), admin:true (staff only), quest:true (locked while QUEST_TANKS_OBTAINABLE is false),
 //            frag:{ n } (bullets burst into n fragments), tags:[...] (original abilities, kept for reference).
 //
 // NO NUMBERS HERE. How strong each tank is (reload, damage, health, speed, ...) lives in tanks-config.js, one line per tank.
@@ -116,7 +116,6 @@ export const DESIGNS = {       // looks: one line per tank (cannon width/length,
   shuriken: { bw: 0.68, bl: 1.75, size: 1, spikes: 4 },
   turbine: { bw: 0.68, bl: 1.75, size: 1, spikes: 16 },
   artemis: { bw: 0.68, bl: 1.75, size: 1.3, spikes: 14 },
-  supreme: {bw:0.55,bl:1.6,size:1.4,barrels:[[0,-5,0,1,0,"n"],[0,35,0,1,0,"n"],[0,85,0,1,0,"n"],[0,125,0,1,0,"n"],[0,175,0,1,0,"n"],[0,-145,0,1,0,"n"],[0,-95,0,1,0,"n"],[0,-55,0,1,0,"n"],[0,150,0,0.7,-0.1,"sq"],[0,-30,0,0.7,-0.05,"sq"],[0,15,0,0.8,0.1,"tri"],[0.05,-75,0,0.8,0.1,"tri"],[0,60,0,0.7,-0.1,"sq"],[0,-120,0,0.7,-0.1,"sq"],[0,105,0,0.8,0.1,"tri"],[0,-165,0,0.8,0.1,"tri"]],armor:[],blocks:[["ring",0,0,1.7,1.7,75,"#666a70",0.95]],newTank:{name:"Supreme",from:"ultra"}},
 };
 
 export function buildTree(mk, H) {
@@ -125,7 +124,7 @@ export function buildTree(mk, H) {
   const rear = [0, 180];
 
   // ---- families: a label and the behaviour flags a type of tank always has (the NUMBERS are in tanks-config.js) ----
-  //   alt = barrels fire in turns   rail = charge-up beam   heat = breathes a cone of 'fire' / 'ice' on a heat bar (no bullets)   fx = how shots look (unused by the breath)
+  //   alt = barrels fire one by one   rail = charge-up beam   heat = breathes a cone of 'fire' / 'ice' on a heat bar (no bullets)   fx = how shots look (unused by the breath)
   const FAM = {
     sh: { label: 'Shooter' },
     sn: { label: 'Sniper' },
@@ -357,7 +356,7 @@ export function buildTree(mk, H) {
   // families: sh shooter, sn sniper, sp spammer, gt gatler, me melee (barrels []), sk spiker, dr drone, sg shotgun,
   //           hv heavy, cl cluster, fr freezer, fl flame, rl railgun
   // barrel helpers: [[0,0]] one barrel | row(3, .5) three side by side | fan(5, 80) five spread over 80 degrees |
-  //                 ring(6) six around the tank | [[0,0],[0,180]] front + back | add {alt:true} to fire the barrels in turns
+  //                 ring(6) six around the tank | [[0,0],[0,180]] front + back | add {alt:true} to fire the barrels one by one
   // then add  myTank: { reload: 1, dmg: 1, hp: 1, speed: 1, ... },  to tanks-config.js (copy another tank's line).
   const MY_TANKS = [
   ];

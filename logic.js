@@ -495,6 +495,16 @@ export class Tank {
     this.bspeed = (24 + 3 * u.bspeed) * c.bspeed;
     this.reload = Math.max(.045, .55 * Math.pow(.88, u.reload) * c.reload);
     this.speed = Math.max(8, 13.5 + .9 * u.move) * c.speed;       // levels do NOT slow you down
+    // A tank with more than one cannon type (normal / spike / square) gives each type its own stats: the tank's own, plus anything in its `cannons` config.
+    const types = [...new Set(c.barrels.map((b) => b[5] || 'n'))];
+    this.mixed = types.length > 1 && !c.rail && !c.heat ? types : null;
+    this.ts = {};
+    if (!this.mixed) this.coolT = null;
+    else for (const type of types) {
+      const cfg = { ...c, ...(c.cannons && c.cannons[type]) }, shape = type === 'tri' || type === 'sq';
+      this.ts[type] = { cfg, typed: true, bspeed: (24 + 3 * u.bspeed) * cfg.bspeed, bh: 6 * cfg.pen * bhFactor,
+        dmgPerBh: (5 + .8 * u.damage) * cfg.dmg / (6 * cfg.pen) * (shape ? SPIKE.DAMAGE_MULT : 1), reload: Math.max(.045, .55 * Math.pow(.88, u.reload) * cfg.reload) };
+    }
     // Melee tanks (no barrels): the Damage stat becomes Body Damage and the Bullet Health stat becomes Health Regen.
     this.melee = c.barrels.length === 0;
     this.bodyDmg = 10 * c.body * (this.melee ? (1 + .16 * u.damage) : 1);
@@ -634,6 +644,19 @@ export class Tank {
       this.heatHold = true;                                            // holding fire = breathing flame / frost (see heatTick): no bullets at all
       return;
     }
+    if (this.mixed) {                                                  // different cannon types, each with its own reload and stats
+      if (this.dead || !this.barrels.length) return;
+      const cd = this.coolT || (this.coolT = {});
+      for (const type of this.mixed) {
+        if ((cd[type] || 0) > 0) continue;
+        const st = this.ts[type];
+        cd[type] = st.reload;
+        const list = this.barrels.filter((b) => b[5] === type);
+        if (CLASSES[this.cls].alt) { cd[type] = st.reload * ALT_CYCLE; this.altSequence(st.cfg, st, list, cd[type]); }
+        else this.volley(st.cfg, st, list);
+      }
+      return;
+    }
     if (this.cool > 0 || this.dead || !this.barrels.length) return;
     const c = CLASSES[this.cls];
     this.cool = this.reload;
@@ -642,8 +665,25 @@ export class Tank {
       for (let k = 0; k < c.wave.arcs; k++) q.push({ aim: this.aim, k, wait: k * c.wave.gap });
       return;
     }
-    let fired = this.barrels;
-    if (c.alt) { fired = [this.barrels[this.bi % this.barrels.length]]; this.bi++; }
+    if (c.alt) {                                                       // barrels fire one after another, spread over a slightly longer cycle than a normal volley
+      this.cool = this.reload * ALT_CYCLE;
+      this.altSequence(c, this, this.barrels, this.cool);
+      return;
+    }
+    const fired = this.barrels;
+    this.volley(c, this, fired);
+  }
+
+  // alt tanks: the first barrel fires now, the rest follow evenly until the cycle ends
+  altSequence(c, st, list, cycle) {
+    if (!list.length) return;
+    const gap = cycle / list.length, q = this.altQ || (this.altQ = []);
+    this.volley(c, st, [list[0]]);
+    for (let k = 1; k < list.length; k++) q.push({ wait: k * gap, c, st, b: list[k] });
+  }
+
+  // one volley from some of the barrels. c = the stats for these barrels, st = bullet speed / health / damage / reload for them
+  volley(c, st, fired) {
     const sf = this.sizeF, size = (.55 * sf + .25) * c.bsize, len = this.muzzleLen * sf;
     const recoil = c.recoil * (this.isPlayer ? 1 : .35);
     for (const [off, ang, , , fwd = 0, type] of fired) {
@@ -658,14 +698,14 @@ export class Tank {
         // One size value per spike variant drives both its rendered size and collision radius.
         const spikeScale = spiky ? (c.spikeVariant === 'mega' ? SPIKE.MEGA_SIZE : SPIKE.SIZE) * sf : size;
         const bsz = spiky ? spikeScale * (sq ? 1.4 : 1) : size;       // squares are physically bigger
-        let a, sp = spiky ? reach * SPIKE.DRAG : this.bspeed;
+        let a, sp = spiky ? reach * SPIKE.DRAG : st.bspeed;
         if (c.pellets > 1) {                       // shotgun: an even fan centred on the barrel, only a hair of jitter
           a = base + (n / (c.pellets - 1) * 2 - 1) * c.spread + rand(-.015, .015);
           if (!spiky) sp *= rand(.95, 1.05);
         } else a = base + rand(-c.spread, c.spread);
         const nb = {
           id: ++bulletSeq, owner: this, x: mx, y: .6 * sf, z: mz, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp,
-          bh: this.bh * (sq ? 1.5 : 1), dpb: this.dmgPerBh * (spiky && !c.spike ? SPIKE.DAMAGE_MULT : 1), size: bsz, r: bsz / 2, life: spiky ? Infinity : c.life,
+          bh: st.bh * (sq ? 1.5 : 1), dpb: st.dmgPerBh * (spiky && !c.spike && !st.typed ? SPIKE.DAMAGE_MULT : 1), size: bsz, r: bsz / 2, life: spiky ? Infinity : c.life,
           // Gamma grows the hit radius over time. It changes area only, never bullet damage.
           gamma: c.gamma, gammaMaxR: c.gamma > 0 ? 39 : bsz / 2,
           gammaGrow: c.gamma > 0 ? (c.gamma * 6 / c.bspeed) : 0,
@@ -680,7 +720,7 @@ export class Tank {
       this.vx -= sb * recoil; this.vz -= cb * recoil;
     }
     if (this.isPlayer || nearPlayer(this.px, this.pz)) {
-      emit({ t: 'shot', x: this.px, z: this.pz, src: this.id, heavy: c.pellets > 1, rapid: this.reload < .14 });
+      emit({ t: 'shot', x: this.px, z: this.pz, src: this.id, heavy: c.pellets > 1, rapid: st.reload < .14 });
     }
   }
 }
@@ -704,6 +744,7 @@ function hurtTank(t, amt, attacker, rawAmt = 0) {          // amt is scaled by H
 export function killTank(t, killer) {
   if (t.dead) return;
   t.dead = true;
+  if (t.altQ) t.altQ.length = 0;
   if (t.spikeList) { for (const s of t.spikeList) s.dead = true; t.spikeList = []; }
   t.killedBy = killer ? killer.label : 'a shape';
   if (t.isPlayer || nearPlayer(t.px, t.pz)) emit({ t: 'tankPop', x: t.px, z: t.pz, r: t.radius, hex: t.bodyHex, src: t.id });
@@ -1112,6 +1153,14 @@ function beamReach(t, o) {
   return len;
 }
 // Wave tanks (Super): each arc is a fan of bullets; later arcs are wider and hold more bullets, and they leave one after another, so the shot ripples outward.
+const ALT_CYCLE = 1.5;     // alt tanks: all barrels fire one by one over 1.5x the reload (a normal tank fires them all at once every 1x)
+function altTick(t, dt) {
+  const q = t.altQ;
+  if (!q || !q.length) return;
+  if (t.dead) { q.length = 0; return; }
+  for (const a of q) a.wait -= dt;
+  while (q.length && q[0].wait <= 0) { const a = q.shift(); t.volley(a.c, a.st, [a.b]); }
+}
 function waveTick(t, dt) {
   const q = t.waveQ;
   if (!q || !q.length) return;
@@ -1312,6 +1361,7 @@ export function update(dt, inp) {
   for (const t of tanks.slice()) {
     if (t.dead) continue;
     t.cool -= dt;
+    if (t.coolT) { let m = Infinity; for (const k in t.coolT) { t.coolT[k] -= dt; m = Math.min(m, t.coolT[k]); } t.cool = Math.max(0, m); }
     let mx, mz;
     if (t.isPlayer) {
       const ci = t === player ? inp : t.inp;                          // online, every player carries their own latest input
@@ -1322,6 +1372,7 @@ export function update(dt, inp) {
     } else { botThink(t, dt, botMove); mx = botMove.x; mz = botMove.z; }
     if (t.rail) railTick(t, dt); else if (t.heat) heatTick(t, dt);
     if (t.waveQ && t.waveQ.length) waveTick(t, dt);
+    if (t.altQ && t.altQ.length) altTick(t, dt);
     stepMove(t, mx, mz, dt);
     if (!t.isPlayer) {                                               // bots that stop making progress pick a new destination
       t.stuckT -= dt;

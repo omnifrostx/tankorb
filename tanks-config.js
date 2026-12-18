@@ -17,6 +17,9 @@
 //             their dmg and reload numbers set how hard it burns, and the Flame Range upgrade stretches range)
 //
 // A tank that has no entry here (for example one you add in tree.js) just uses the numbers tree.js works out for it.
+// A tank with MIXED cannons (normal + spike + square) can give each type its own stats:
+//   mytank: { reload: 1, dmg: 1, ..., cannons: { n: { reload: 1, dmg: 1 }, tri: { reload: 2, dmg: 1.5 }, sq: { reload: 3 } } },
+// n = normal cannon, tri = spike shooter, sq = square shooter. Anything you leave out uses the tank's own stat. The Tank Orb Editor writes these for you.
 // Server and players should use the same copy of this file.
 export const TANK_CONFIG = {
   basic: { reload: 1, dmg: 1, bspeed: 1, bsize: 1, pen: 1, life: 2.2, spread: 0, pellets: 1, recoil: 0.5, hp: 1, speed: 1, body: 1 },   // Default, level 0
