@@ -138,6 +138,8 @@ for (const [k, o] of Object.entries(DESIGNS)) {
   if (!parents.length) { parents = [base]; CLASSES[k].lvl = base.lvl + 10; }
   for (const p of parents) p.nxt = [...p.nxt, k];
 }
+// every cannon has a type: 'tri' = spike shooter, anything else = normal bullet cannon. Spike tanks (Spiker, Ultraspiker...) are made of spike shooters.
+for (const c of Object.values(CLASSES)) c.barrels = (c.barrels || []).map((b) => { const x = [...b]; if (!x[5]) x[5] = c.spike ? 'tri' : 'n'; return x; });
 // The whole tree lives in tree.js. Energy-bar railgun notes: every shot costs part of the bar (1/2 with no upgrades, down to 1/3 at max
 // Charge Speed) and fires a hitscan beam that pierces everything in a line. Beam range comes from Bullet Speed, Beam Power sets how well
 // the beam punches through tanks with lots of Bullet Health (and how fast the bar refills). Glass cannon: very low health, and its beam
@@ -645,7 +647,7 @@ export class Tank {
     const sf = this.sizeF, size = (.55 * sf + .25) * c.bsize, len = this.muzzleLen * sf;
     const recoil = c.recoil * (this.isPlayer ? 1 : .35);
     for (const [off, ang, , , fwd = 0, type] of fired) {
-      const spiky = c.spike || type === 'tri';     // triangle shooters fire spikes on any tank
+      const spiky = type === 'tri';                 // each cannon decides: triangle shooter = spike, normal cannon = bullet
       const base = this.aim + ang * Math.PI / 180;
       const sb = Math.sin(base), cb = Math.cos(base);
       const reach0 = len + fwd * sf, mx = this.px + sb * reach0 + cb * off * sf, mz = this.pz + cb * reach0 - sb * off * sf;

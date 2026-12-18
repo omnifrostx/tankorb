@@ -749,6 +749,22 @@ function buildTankView(t) {
   return { g, base, dome, pivot, spikes, shield, shieldMat, shieldRing, shieldLabel, shieldCtx, shieldTexture, shieldSecond: -1, ver: -1, spin: 0 };
 }
 
+const plateOf = (a) => Array.isArray(a) ? [a[0] || 0, a[1] || 44, a[2] || 1.15, a[3] || 1.55, a[4] || null] : [a, 44, 1.15, 1.55, null];
+const blockOf = (b) => [b[0] || 'box', b[1] || 0, b[2] || 0, b[3] || 1, b[4] || 1, b[5] || 0, b[6] || null, b[7] || .3];
+function blockShape(type) {                       // every shape fits in a 1 x 1 square; the front is +y
+  const s = new THREE.Shape(), poly = (pts) => pts.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)), ring = (n, f) => poly(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, r = f(i); return [Math.sin(a) * r, Math.cos(a) * r]; }));
+  if (type === 'disc') s.absarc(0, 0, .5, 0, Math.PI * 2, false);
+  else if (type === 'ring') { s.absarc(0, 0, .5, 0, Math.PI * 2, false); const h = new THREE.Path(); h.absarc(0, 0, .3, 0, Math.PI * 2, true); s.holes.push(h); }
+  else if (type === 'half') { s.absarc(0, -.25, .5, 0, Math.PI, false); }
+  else if (type === 'tri') poly([[-.5, -.5], [.5, -.5], [0, .5]]);
+  else if (type === 'diamond') poly([[0, -.5], [.5, 0], [0, .5], [-.5, 0]]);
+  else if (type === 'hex') ring(6, () => .5);
+  else if (type === 'star') ring(10, (i) => (i % 2 ? .22 : .5));
+  else if (type === 'gear') ring(32, (i) => (i % 4 < 2 ? .5 : .4));
+  else poly([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]);
+  return s;
+}
+
 function buildBarrels(v, t) {
   while (v.pivot.children.length) v.pivot.remove(v.pivot.children[0]);
   while (v.spikes.children.length) v.spikes.remove(v.spikes.children[0]);
@@ -762,15 +778,18 @@ function buildBarrels(v, t) {
     const arm = new THREE.Group();
     arm.rotation.y = ang * Math.PI / 180;
     if (mega) continue;                          // Ultraspiker: its cannons are part of the ring below
-    const col = cannonLook(t.cls, c, team), r = ww / 2, end = .35 + ln;
+    const col = bd[5] === 'n' && c.rail ? team : cannonLook(t.cls, c, team), r = ww / 2, end = .35 + ln;
     const tube = (key, rad, len, z, hex) => {
       const m = new THREE.Mesh(geo(`${key}${rad}|${len}`, () => new THREE.CylinderGeometry(rad, rad, len, 16).rotateX(Math.PI / 2)), mat(hexNum(hex)));
       m.position.set(off, 0, z + (bd[4] || 0));
       arm.add(m);
     };
-    if (bd[5] === 'tri') {                        // triangle shooter: three-sided nozzle, fires spikes
-      const m = new THREE.Mesh(geo(`tri${r}|${ln}`, () => new THREE.CylinderGeometry(r * 1.05, r * 1.7, ln, 3).rotateX(Math.PI / 2)), mat(hexNum(col.band)));
-      m.position.set(off, 0, .35 + ln / 2 + (bd[4] || 0)); arm.add(m); v.pivot.add(arm); continue;
+    if (bd[5] === 'tri') {                        // spike shooter: one cannon of the Ultraspiker
+      const part = (w, h, d, z, hex, y = 0) => { const m = new THREE.Mesh(geo(`spk${w}|${h}|${d}`, () => new THREE.BoxGeometry(w, h, d)), mat(hexNum(hex))); m.position.set(off, y, z + (bd[4] || 0)); arm.add(m); };
+      part(ww * 1.7, .5, ln, .35 + ln / 2, team.notch);
+      part(ww * 1.7, .1, ln * .96, .35 + ln / 2, team.rim, .27);
+      part(ww * 1.2, .32, .05, end + .02, team.bore);
+      v.pivot.add(arm); continue;
     }
     tube('tube', r * 1.12, ln, .35 + ln / 2, col.tube);
     if (c.rail || t.cls === 'mammoth') tube('band', r * 1.22, .16, .35 + ln * .55, col.band);   // only the special ones are striped
@@ -817,16 +836,25 @@ function buildBarrels(v, t) {
       v.orbs.push(orb); v.lasers.push(laser);
     }
   }
-  for (const deg of c.armor || []) {             // armour plates: degrees from the front (90 = one side, 180 = back)
-      const mid = 90 - deg;
-      const plate = geo(`armor${deg}`, () => {
-        const a0 = (mid - 22) * Math.PI / 180, a1 = (mid + 22) * Math.PI / 180, sh = new THREE.Shape();
-        sh.absarc(0, 0, 1.55, a0, a1, false);
-        sh.absarc(0, 0, 1.15, a1, a0, true);
-        return new THREE.ExtrudeGeometry(sh, { depth: .42, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, .05, 0);
-      });
-      v.pivot.add(new THREE.Mesh(plate, mat(hexNum(team.edge))));
+  // armour plates: [degrees from the front, width°, inner radius, outer radius, colour or null]  (a plain number is the old default plate)
+  for (const a of c.armor || []) {
+    const [deg, span, rin, rout, color] = plateOf(a), mid = 90 - deg;
+    const plate = geo(`armor${deg}|${span}|${rin}|${rout}`, () => {
+      const a0 = (mid - span / 2) * Math.PI / 180, a1 = (mid + span / 2) * Math.PI / 180, sh = new THREE.Shape();
+      sh.absarc(0, 0, rout, a0, a1, false);
+      sh.absarc(0, 0, rin, a1, a0, true);
+      return new THREE.ExtrudeGeometry(sh, { depth: .42, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, .05, 0);
+    });
+    v.pivot.add(new THREE.Mesh(plate, mat(hexNum(color || team.edge))));
   }
+  // free blocks: [shape, x, z, width, length, turn°, colour or null, height]
+  (c.blocks || []).forEach((b, i) => {
+    const [shape, x, z, sx, sz, turn, color, h] = blockOf(b);
+    const g = geo(`block_${shape}`, () => new THREE.ExtrudeGeometry(blockShape(shape), { depth: 1, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, 1, 0));
+    const m = new THREE.Mesh(g, mat(hexNum(color || team.base)));
+    m.position.set(x, -.45 + i * .012, z); m.rotation.y = turn * Math.PI / 180; m.scale.set(sx, h, sz);
+    v.pivot.add(m);
+  });
   // Melee tanks (no barrels): dome body, plus a hex plate and curved blades that spin around it.
   const melee = c.barrels.length === 0;
   v.base.visible = !melee && !mega;
@@ -1635,7 +1663,7 @@ function drawMythicIcon(cv, c, bare) {
       ctx.fillStyle = BLUE.bore; ctx.fillRect(x - w * .36, y, w * .72, .12 * S);
     }
     ctx.lineWidth = .4 * S; ctx.strokeStyle = BLUE.edge;
-    for (const deg of c.armor || []) { ctx.beginPath(); ctx.arc(cx, cy, 1.35 * S, (deg - 112) * Math.PI / 180, (deg - 68) * Math.PI / 180); ctx.stroke(); }
+    for (const a of c.armor || []) { const [deg, span, rin, rout] = plateOf(a); ctx.lineWidth = (rout - rin) * S; ctx.beginPath(); ctx.arc(cx, cy, (rin + rout) / 2 * S, (deg - 90 - span / 2) * Math.PI / 180, (deg - 90 + span / 2) * Math.PI / 180); ctx.stroke(); }
     circ(cx, cy, 1.175 * S, BLUE.edge); circ(cx, cy, 1.02 * S, BLUE.base);
     const shine = ctx.createRadialGradient(cx - .3 * S, cy - .35 * S, .08 * S, cx, cy, .9 * S);
     shine.addColorStop(0, '#a8d4ff'); shine.addColorStop(.45, BLUE.dome); shine.addColorStop(1, '#0e2f6e');
@@ -1725,7 +1753,7 @@ function drawTankIcon(cv, key, bare) {
     ctx.restore();
   }
   ctx.lineWidth = .4 * S; ctx.strokeStyle = BLUE.edge;
-  for (const deg of c.armor || []) { ctx.beginPath(); ctx.arc(cx, cy, 1.35 * S, (deg - 112) * Math.PI / 180, (deg - 68) * Math.PI / 180); ctx.stroke(); }
+  for (const a of c.armor || []) { const [deg, span, rin, rout] = plateOf(a); ctx.lineWidth = (rout - rin) * S; ctx.beginPath(); ctx.arc(cx, cy, (rin + rout) / 2 * S, (deg - 90 - span / 2) * Math.PI / 180, (deg - 90 + span / 2) * Math.PI / 180); ctx.stroke(); }
   disc(cx, cy, 1.175 * S, '#23528f');
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; disc(cx + Math.cos(a) * .98 * S, cy + Math.sin(a) * .98 * S, .27 * S, '#2d66b8'); }
   disc(cx, cy, 1.02 * S, '#3f78c9');
