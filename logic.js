@@ -128,6 +128,16 @@ CLASSES.basic.nxt.push('STORM');            // staff only (hidden from everyone 
 // tanks-config.js holds the final numbers of every tank (edit them there); they replace whatever tree.js worked out for that tank
 for (const [k, o] of Object.entries(TANK_CONFIG)) if (CLASSES[k]) Object.assign(CLASSES[k], o);
 for (const [k, o] of Object.entries(DESIGNS)) if (CLASSES[k]) Object.assign(CLASSES[k], o);   // editor designs (tree.js) win
+// tanks made with the editor's "Create new": a copy of another tank, offered next to it when evolving
+for (const [k, o] of Object.entries(DESIGNS)) {
+  const base = o.newTank && CLASSES[o.newTank.from];
+  if (!base || CLASSES[k]) continue;
+  const { mythic, secret, admin, ...copy } = base;
+  CLASSES[k] = { ...copy, ...o, name: o.newTank.name, nxt: [] };
+  let parents = Object.values(CLASSES).filter((c) => c.nxt && c.nxt.includes(o.newTank.from));
+  if (!parents.length) { parents = [base]; CLASSES[k].lvl = base.lvl + 10; }
+  for (const p of parents) p.nxt = [...p.nxt, k];
+}
 // The whole tree lives in tree.js. Energy-bar railgun notes: every shot costs part of the bar (1/2 with no upgrades, down to 1/3 at max
 // Charge Speed) and fires a hitscan beam that pierces everything in a line. Beam range comes from Bullet Speed, Beam Power sets how well
 // the beam punches through tanks with lots of Bullet Health (and how fast the bar refills). Glass cannon: very low health, and its beam
@@ -634,7 +644,8 @@ export class Tank {
     if (c.alt) { fired = [this.barrels[this.bi % this.barrels.length]]; this.bi++; }
     const sf = this.sizeF, size = (.55 * sf + .25) * c.bsize, len = this.muzzleLen * sf;
     const recoil = c.recoil * (this.isPlayer ? 1 : .35);
-    for (const [off, ang, , , fwd = 0] of fired) {
+    for (const [off, ang, , , fwd = 0, type] of fired) {
+      const spiky = c.spike || type === 'tri';     // triangle shooters fire spikes on any tank
       const base = this.aim + ang * Math.PI / 180;
       const sb = Math.sin(base), cb = Math.cos(base);
       const reach0 = len + fwd * sf, mx = this.px + sb * reach0 + cb * off * sf, mz = this.pz + cb * reach0 - sb * off * sf;
@@ -643,23 +654,23 @@ export class Tank {
         // Every spike uses the same fixed travel distance, regardless of tank or Bullet Speed upgrades.
         const reach = SPIKE.REACH;
         // One size value per spike variant drives both its rendered size and collision radius.
-        const spikeScale = c.spike ? (c.spikeVariant === 'mega' ? SPIKE.MEGA_SIZE : SPIKE.SIZE) * sf : size;
-        const bsz = c.spike ? spikeScale : size;
-        let a, sp = c.spike ? reach * SPIKE.DRAG : this.bspeed;
+        const spikeScale = spiky ? (c.spikeVariant === 'mega' ? SPIKE.MEGA_SIZE : SPIKE.SIZE) * sf : size;
+        const bsz = spiky ? spikeScale : size;
+        let a, sp = spiky ? reach * SPIKE.DRAG : this.bspeed;
         if (c.pellets > 1) {                       // shotgun: an even fan centred on the barrel, only a hair of jitter
           a = base + (n / (c.pellets - 1) * 2 - 1) * c.spread + rand(-.015, .015);
-          if (!c.spike) sp *= rand(.95, 1.05);
+          if (!spiky) sp *= rand(.95, 1.05);
         } else a = base + rand(-c.spread, c.spread);
         const nb = {
           id: ++bulletSeq, owner: this, x: mx, y: .6 * sf, z: mz, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp,
-          bh: this.bh, dpb: this.dmgPerBh, size: bsz, r: bsz / 2, life: c.spike ? Infinity : c.life,
+          bh: this.bh, dpb: this.dmgPerBh, size: bsz, r: bsz / 2, life: spiky ? Infinity : c.life,
           // Gamma grows the hit radius over time. It changes area only, never bullet damage.
           gamma: c.gamma, gammaMaxR: c.gamma > 0 ? 39 : bsz / 2,
           gammaGrow: c.gamma > 0 ? (c.gamma * 6 / c.bspeed) : 0,
           gammaStartR: bsz / 2, gammaElapsed: 0,
           gammaDuration: c.gamma > 0 ? Math.max(0, (54 - size / 2) / Math.max(c.gamma * 6 / c.bspeed, .0001)) : 0,
-          dead: false, hex: this.bulletHex, i: 0, home: c.home, slow: c.slow, frag: c.frag, fx: c.spike ? 3 : c.fx, burn: c.burn, life0: c.spike ? 0 : c.life,
-          spike: !!c.spike, drag: SPIKE.DRAG, rot: c.spike ? rand(0, Math.PI * 2) : a, age: 0, vs: c.bvis || 1,
+          dead: false, hex: this.bulletHex, i: 0, home: c.home, slow: c.slow, frag: c.frag, fx: spiky ? 3 : c.fx, burn: c.burn, life0: spiky ? 0 : c.life,
+          spike: !!spiky, drag: SPIKE.DRAG, rot: spiky ? rand(0, Math.PI * 2) : a, age: 0, vs: c.bvis || 1,
         };
         bullets.push(nb);
         if (nb.spike) this.trackSpike(c, nb);

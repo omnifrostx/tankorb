@@ -768,6 +768,10 @@ function buildBarrels(v, t) {
       m.position.set(off, 0, z + (bd[4] || 0));
       arm.add(m);
     };
+    if (bd[5] === 'tri') {                        // triangle shooter: three-sided nozzle, fires spikes
+      const m = new THREE.Mesh(geo(`tri${r}|${ln}`, () => new THREE.CylinderGeometry(r * 1.05, r * 1.7, ln, 3).rotateX(Math.PI / 2)), mat(hexNum(col.band)));
+      m.position.set(off, 0, .35 + ln / 2 + (bd[4] || 0)); arm.add(m); v.pivot.add(arm); continue;
+    }
     tube('tube', r * 1.12, ln, .35 + ln / 2, col.tube);
     if (c.rail || t.cls === 'mammoth') tube('band', r * 1.22, .16, .35 + ln * .55, col.band);   // only the special ones are striped
     tube('rim', r * 1.12, .05, end + .02, col.rim);
@@ -1003,8 +1007,11 @@ function updateCamera() {
   const dist = cam.dist * zoom;
   const y = cam.yaw * Math.PI / 180, p = cam.pitch * Math.PI / 180;
   const lx = Math.sin(y) * Math.cos(p), ly = -Math.sin(p), lz = -Math.cos(y) * Math.cos(p);
-  camera.position.set(player.px - lx * dist, -ly * dist, player.pz - lz * dist);
-  camera.lookAt(player.px, 0, player.pz);
+  // a tank design can move where the camera is centred: camAt = [sideways, forward] as seen on screen
+  const [ax, az] = CLASSES[player.cls]?.camAt || [0, 0], hl = Math.hypot(lx, lz) || 1, fx = lx / hl, fz = lz / hl;
+  const tx = player.px + fx * az + fz * ax, tz = player.pz + fz * az - fx * ax;
+  camera.position.set(tx - lx * dist, -ly * dist, tz - lz * dist);
+  camera.lookAt(tx, 0, tz);
   const want = dist + G.render + 25;
   if (Math.abs(want - lastFar) > 3) {
     lastFar = want;
