@@ -116,6 +116,7 @@ export const DESIGNS = {       // looks: one line per tank (cannon width/length,
   shuriken: { bw: 0.68, bl: 1.75, size: 1, spikes: 4 },
   turbine: { bw: 0.68, bl: 1.75, size: 1, spikes: 16 },
   artemis: { bw: 0.68, bl: 1.75, size: 1.3, spikes: 14 },
+  supreme: {bw:0.55,bl:1.6,size:1.4,barrels:[[0,-5,0,1,0,"n"],[0,35,0,1,0,"n"],[0,85,0,1,0,"n"],[0,125,0,1,0,"n"],[0,175,0,1,0,"n"],[0,-145,0,1,0,"n"],[0,-95,0,1,0,"n"],[0,-55,0,1,0,"n"],[0,150,0,0.7,-0.1,"sq"],[0,-30,0,0.7,-0.05,"sq"],[0,15,0,0.8,0.1,"tri"],[0.05,-75,0,0.8,0.1,"tri"],[0,60,0,0.7,-0.1,"sq"],[0,-120,0,0.7,-0.1,"sq"],[0,105,0,0.8,0.1,"tri"],[0,-165,0,0.8,0.1,"tri"]],armor:[],blocks:[["ring",0,0,1.7,1.7,75,"#666a70",0.95]],newTank:{name:"Supreme",from:"hyper"}},
 };
 
 export function buildTree(mk, H) {
